@@ -2035,7 +2035,7 @@ async function continuarTareaPendiente(){
  const pendientes=tareas.filter(x=>{const objetivo=x.standardNKD?unidadesObjetivoEstandar(x):Math.max(0,Number(x.cantidad)||0);return Math.max(0,objetivo-Math.max(0,Number(x.entregado)||0))>0;});
  if(!pendientes.length){alert('No hay cantidades pendientes. No se cambió ni archivó ningún dato.');return;}
  const unidadesPendientes=pendientes.reduce((n,x)=>{const objetivo=x.standardNKD?unidadesObjetivoEstandar(x):Math.max(0,Number(x.cantidad)||0);return n+Math.max(0,objetivo-Math.max(0,Number(x.entregado)||0));},0);
- const mensaje='Se guardará una copia completa de esta jornada en el historial. Para la nueva jornada quedarán '+pendientes.length+' tareas con '+unidadesPendientes.toLocaleString('es-CO')+' unidades pendientes. Las entregas ya hechas no se volverán a contar y las tareas completas no se repetirán. ¿Continuar?';
+ const mensaje='Se guardará una copia del avance actual en el historial. Las '+pendientes.length+' tareas pendientes seguirán siendo las mismas, con sus entregas, canastas y avances intactos ('+unidadesPendientes.toLocaleString('es-CO')+' unidades pendientes). El siguiente turno continuará exactamente donde quedó. ¿Cerrar turno?';
  if(!confirm(mensaje))return;
  const btn=$('continuarPendientesBtn');if(btn){btn.disabled=true;btn.textContent='Preparando continuidad…';}
  try{
@@ -2045,7 +2045,7 @@ async function continuarTareaPendiente(){
   const loaded=await cloudLoad();
   if(!loaded)throw new Error('La continuidad se guardó, pero no se pudo actualizar la pantalla. Recarga la aplicación para ver las tareas pendientes.');
   render();
-  alert('Listo. Se archivaron '+result.archivedCount+' tareas y quedaron '+result.pendingCount+' tareas para continuar con '+Number(result.pendingUnits||0).toLocaleString('es-CO')+' unidades pendientes.');
+  alert('Turno cerrado. Se conservó el avance de '+result.pendingCount+' tareas pendientes ('+Number(result.pendingUnits||0).toLocaleString('es-CO')+' unidades). El siguiente turno continuará en el mismo lote, sin reiniciar entregas.');
  }catch(e){alert(e.message||'No se pudo preparar la continuidad. No vuelvas a pulsar hasta revisar el estado.');}
  finally{if(btn){btn.disabled=false;btn.textContent='▶️ Continuar tarea pendiente';}}
 }

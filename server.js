@@ -1143,60 +1143,37 @@ if(!Array.isArray(state.tasks))state.tasks=[];
 if(incoming.confirmacion!=='CERRAR JORNADA'){res.writeHead(400,{'Content-Type':'application/json; charset=utf-8'});return res.end(JSON.stringify({ok:false,error:'Confirmación inválida'}));}
 if(!state.tasks.length){res.writeHead(409,{'Content-Type':'application/json; charset=utf-8'});return res.end(JSON.stringify({ok:false,error:'No hay tareas activas para archivar'}));}
 const snapshot=state.tasks.map(t=>({...t,entregas:Array.isArray(t.entregas)?t.entregas.map(e=>({...e})):[],confirmacionesCanastas:Array.isArray(t.confirmacionesCanastas)?t.confirmacionesCanastas.map(e=>({...e})):[],correcciones:Array.isArray(t.correcciones)?t.correcciones.map(e=>({...e})):[]}));
-const archived=archiveTasks(snapshot,{usuario:String(incoming.usuario||'Admin'),motivo:'Cierre de jornada e inicio de nueva operación',regla:'Se guarda una copia íntegra de la jornada cerrada en el historial. Todas las tareas continúan activas para la nueva operación, con entregas de unidades y canastas reiniciadas a cero para todos los patinadores.'});
-state.tasks=state.tasks.map(t=>({...t,entregado:0,entregas:[],entrega:null,canastasEntregadas:0,confirmacionesCanastas:[],correcciones:[],estado:'Pendiente'}));
+const fingerprint=JSON.stringify(state.tasks);
+if(state.ultimoCierreTurno&&state.ultimoCierreTurno.fingerprint===fingerprint)return sendJson(res,409,{ok:false,error:'Esta jornada ya fue cerrada y no hay nuevos movimientos. El avance sigue conservado.'});
+const pending=state.tasks.filter(t=>Math.max(0,(t.standardNKD?workLotTarget(t):Number(t.cantidad)||0)-Math.max(0,Number(t.entregado)||0))>0);
+const archived=archiveTasks(snapshot,{usuario:String(incoming.usuario||'Admin'),motivo:'Cierre de jornada con continuidad de producción',regla:'Se conserva el avance exacto de cada referencia. El cierre de jornada no reinicia entregas ni canastas; los lotes incompletos continúan activos para el siguiente turno.'});
+state.ultimoCierreTurno={fecha:new Date().toISOString(),usuario:String(incoming.usuario||'Admin'),archivo:archived.file,fingerprint};
 writeState(state);
-return sendJson(res,200,{ok:true,archived:archived.file,count:archived.count,remainingCount:state.tasks.length,tasks:state.tasks});
+return sendJson(res,200,{ok:true,archived:archived.file,count:archived.count,remainingCount:state.tasks.length,pendingCount:pending.length,tasks:state.tasks});
 }catch(e){console.error('Error cerrando jornada:',e);res.writeHead(500,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify({ok:false,error:'No se pudo cerrar la jornada'}));}});return;
 }
 if(p==='/api/jornada/continuar-pendientes'&&req.method==='POST'){
 const token=String(req.headers.authorization||'').slice(7),session=sessions.get(token),state=readState();
-if(!authorized(req)||!session||!state.users[session.username]||state.users[session.username].role!=='Admin')return sendJson(res,403,{ok:false,error:'Solo el administrador puede preparar la continuidad de tareas.'});
+if(!authorized(req)||!session||!state.users[session.username]||state.users[session.username].role!=='Admin')return sendJson(res,403,{ok:false,error:'Solo el administrador puede cerrar el turno y preparar la continuidad.'});
 let body='';req.on('data',c=>{body+=c;if(body.length>10000)req.destroy();});req.on('end',()=>{
 try{
-const incoming=JSON.parse(body||'{}');
-if(!Array.isArray(state.tasks)||!state.tasks.length)return sendJson(res,409,{ok:false,error:'No hay tareas activas para continuar.'});
-const fingerprint=JSON.stringify(state.tasks);
-if(state.continuidadPendienteActiva&&state.continuidadPendienteActiva.fingerprint===fingerprint)return sendJson(res,409,{ok:false,error:'La continuidad ya fue preparada y no hay nuevas entregas que continuar.'});
-const objetivo=t=>{
- if(!t)return 0;
- if(t.standardNKD){
-  const lote=Number(String(t.lote??'').replace(',','.'))||0;
-  const cap=Number(String(t.cantidadCanasta??'').replace(',','.'))||0;
-  const canastas=Number(String(t.numCanastas??'').replace(',','.'))||0;
-  const unidad=Number(String(t.cantidadUnidad??'').replace(',','.'))||0;
-  const cantidad=Number(String(t.cantidad??'').replace(',','.'))||0;
-  if(lote>1)return lote;
-  if(cantidad>1)return cantidad;
-  if(cap>0&&canastas>0)return cap*canastas;
-  return unidad>0?unidad:(lote>0?lote:(cap>0?cap:cantidad));
- }
- return Math.max(0,Number(t.cantidad)||0);
-};
-const stamp=Date.now(),fecha=new Date().toLocaleString('es-CO');
-const snapshot=state.tasks.map(t=>JSON.parse(JSON.stringify(t)));
-const pendientes=[];
-snapshot.forEach((t,i)=>{
- const total=Math.max(0,objetivo(t)),entregado=Math.max(0,Number(t.entregado)||0),restante=Math.max(0,total-entregado);
- if(restante<=0)return;
- const next={...t,id:String(t.id)+'-continuidad-'+stamp+'-'+i,cantidad:restante,entregado:0,entregas:[],entrega:null,canastasEntregadas:0,confirmacionesCanastas:[],correcciones:[],estado:'Pendiente',continuidadDeTareaId:t.id,continuidadFecha:fecha,unidadesObjetivoAnterior:total,unidadesEntregadasJornadaAnterior:Math.min(total,entregado),unidadesPendientesContinuadas:restante};
- if(t.standardNKD){
-  next.lote=restante;
-  if(Object.prototype.hasOwnProperty.call(t,'lotePiezas'))next.lotePiezas=restante;
-  const cap=Number(String(t.cantidadCanasta??'').replace(',','.'))||0;
-  if(cap>0){next.numCanastas=Math.ceil(restante/cap);if(Object.prototype.hasOwnProperty.call(t,'numCanastasRaw'))next.numCanastasRaw=String(next.numCanastas);}
- }
- pendientes.push(next);
-});
-if(!pendientes.length)return sendJson(res,409,{ok:false,error:'No hay cantidades pendientes. No se modificó ni archivó ningún dato.'});
-const archivados=snapshot.map(t=>({...t,archivadaEn:fecha,archivadaPor:String(incoming.usuario||'Admin'),motivoArchivo:'Cierre de jornada y preparación de continuidad de cantidades pendientes'}));
-const archivedFile=archiveTasks(snapshot,{usuario:String(incoming.usuario||'Admin'),motivo:'Cierre de jornada y preparación de continuidad',regla:'Se conserva la jornada completa. Solo las cantidades pendientes pasan a la nueva jornada; las unidades entregadas quedan en el historial.'});
-state.tareasArchivadas=[...(Array.isArray(state.tareasArchivadas)?state.tareasArchivadas:[]),...archivados];
-state.tasks=pendientes;
-state.continuidadPendienteActiva={fecha,archivo:archivedFile.file,fingerprint:JSON.stringify(state.tasks)};
-writeState(state);
-return sendJson(res,200,{ok:true,archived:archivedFile.file,archivedCount:snapshot.length,pendingCount:pendientes.length,pendingUnits:pendientes.reduce((n,t)=>n+Math.max(0,Number(t.cantidad)||0),0),tasks:state.tasks});
-}catch(e){console.error('Error preparando continuidad de pendientes:',e);return sendJson(res,500,{ok:false,error:'No se pudo preparar la continuidad de tareas.'});}
+ const incoming=JSON.parse(body||'{}');
+ if(!Array.isArray(state.tasks)||!state.tasks.length)return sendJson(res,409,{ok:false,error:'No hay tareas activas para continuar.'});
+ const fingerprint=JSON.stringify(state.tasks);
+ if(state.ultimoCierreTurno&&state.ultimoCierreTurno.fingerprint===fingerprint)return sendJson(res,409,{ok:false,error:'Este avance ya fue cerrado. No hay movimientos nuevos; el lote sigue disponible para el siguiente turno.'});
+ const snapshot=state.tasks.map(t=>JSON.parse(JSON.stringify(t)));
+ const objetivo=t=>t&&t.standardNKD?workLotTarget(t):Math.max(0,Number(t&&t.cantidad)||0);
+ const pending=snapshot.filter(t=>Math.max(0,objetivo(t)-Math.max(0,Number(t.entregado)||0))>0);
+ if(!pending.length)return sendJson(res,409,{ok:false,error:'No hay cantidades pendientes. Los lotes completos no requieren continuidad.'});
+ const pendingUnits=pending.reduce((n,t)=>n+Math.max(0,objetivo(t)-Math.max(0,Number(t.entregado)||0)),0);
+ const fecha=new Date().toISOString(),usuario=String(incoming.usuario||session.username||'Admin');
+ const archived=archiveTasks(snapshot,{usuario,motivo:'Cierre de turno y continuidad del mismo lote',regla:'Copia de consulta del estado al cierre. Las tareas activas, sus identificadores, cantidades, entregas, canastas y correcciones permanecen intactos para que el siguiente turno continúe exactamente donde quedó.'});
+ state.ultimoCierreTurno={fecha,usuario,archivo:archived.file,fingerprint};
+ state.turnosCerrados=Array.isArray(state.turnosCerrados)?state.turnosCerrados:[];
+ state.turnosCerrados.push({fecha,usuario,archivo:archived.file,tareas:snapshot.length,pendientes:pending.length,unidadesPendientes:pendingUnits});
+ writeState(state);
+ return sendJson(res,200,{ok:true,archived:archived.file,archivedCount:archived.count,pendingCount:pending.length,pendingUnits,tasks:state.tasks});
+}catch(e){console.error('Error cerrando turno y preparando continuidad:',e);return sendJson(res,500,{ok:false,error:'No se pudo cerrar el turno. No se modificó el avance de producción.'});}
 });return;
 }
 if(p==='/api/jornada/continuar-estandar'&&req.method==='POST'){

@@ -195,8 +195,10 @@ test('protege credenciales, cambios administrativos y cierre de jornada', async 
   assert.equal(adminClose.data.ok, true);
   assert.equal(adminClose.data.count, 1);
   const afterClose = JSON.parse(fs.readFileSync(path.join(dataDir, 'state.json'), 'utf8'));
-  assert.equal(afterClose.tasks[0].entregado, 0, 'el cierre Admin debe reiniciar las entregas');
-  assert.equal(afterClose.tasks[0].estado, 'Pendiente');
+  assert.equal(afterClose.tasks[0].entregado, 3, 'el cierre Admin debe conservar las entregas parciales');
+  assert.equal(afterClose.tasks[0].estado, 'Parcial', 'el estado parcial debe mantenerse para el siguiente turno');
+  assert.equal(afterClose.tasks[0].id, 'T-1', 'el mismo lote debe continuar sin crear tareas nuevas');
+  assert.equal(adminClose.data.pendingCount, 1);
   assert.equal(fs.existsSync(path.join(dataDir, 'history', adminClose.data.archived)), true);
 });
 
