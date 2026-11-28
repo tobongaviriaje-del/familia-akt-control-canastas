@@ -36,7 +36,8 @@ test('cerrar turno y jornada conserva el mismo lote y todo su avance; cierre rep
  assert.equal(progressAfterNight.status,200,JSON.stringify(progressAfterNight.data));
  assert.equal(progressAfterNight.data.lots.length,1,'el lote parcial iniciado debe seguir en Inteligencia aunque su última actualización sea de otro día.');
  assert.equal(progressAfterNight.data.lots[0].id,'lot-chr-1');
- assert.equal(progressAfterNight.data.lots[0].active,true);\n assert.equal(progressAfterNight.data.lots.some(lot=>lot.id==='lot-chr-2'),false,'un lote completamente terminado no debe aparecer en el tablero activo.');
+ assert.equal(progressAfterNight.data.lots[0].active,true);
+ assert.equal(progressAfterNight.data.lots.some(lot=>lot.id==='lot-chr-2'),false,'un lote completamente terminado no debe aparecer en el tablero activo.');
  const repeated=await request(baseUrl,'/api/jornada/continuar-pendientes',{token,method:'POST',body:{usuario:'Administrador'}});
  assert.equal(repeated.status,409,'No debe duplicar el cierre si no hubo movimientos nuevos.');
  // Simular entregas nuevas del siguiente turno sin cambiar la identidad del lote.
