@@ -31,6 +31,11 @@ test('cerrar turno y jornada conserva el mismo lote y todo su avance; cierre rep
  assert.deepEqual(after.tasks,before.tasks,'Cerrar turno debe preservar tareas, IDs, cantidades, entregas, canastas y correcciones exactamente.');
  assert.equal(after.tasks[0].entregado,35);assert.equal(after.tasks[0].cantidad,100);assert.equal(after.tasks[0].id,'lot-ref-1');assert.equal(after.tasks[1].entregado,50);
  assert.equal(after.turnosCerrados.length,1);assert.ok(after.ultimoCierreTurno.archivo);
+ const progressAfterNight=await request(baseUrl,'/api/admin/work-lots/progress',{token});
+ assert.equal(progressAfterNight.status,200,JSON.stringify(progressAfterNight.data));
+ assert.equal(progressAfterNight.data.lots.length,1,'el lote parcial iniciado debe seguir en Inteligencia aunque su última actualización sea de otro día.');
+ assert.equal(progressAfterNight.data.lots[0].id,'lot-chr-1');
+ assert.equal(progressAfterNight.data.lots[0].active,true);
  const repeated=await request(baseUrl,'/api/jornada/continuar-pendientes',{token,method:'POST',body:{usuario:'Administrador'}});
  assert.equal(repeated.status,409,'No debe duplicar el cierre si no hubo movimientos nuevos.');
  // Simular entregas nuevas del siguiente turno sin cambiar la identidad del lote.
