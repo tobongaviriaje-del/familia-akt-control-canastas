@@ -15,7 +15,10 @@ test('cerrar turno y jornada conserva el mismo lote y todo su avance; cierre rep
  fs.copyFileSync(path.join(repoRoot,'server.js'),path.join(temp,'server.js'));
  const partial={id:'lot-ref-1',standardNKD:true,standardMoto:'CHR',ean:'770000000001',producto:'Referencia CHR',puesto:'PRE 1',cantidad:100,lote:100,entregado:35,estado:'Parcial',entregas:[{id:'delivery-1',cantidad:35,patinador:'Patinador Uno'}],canastasEntregadas:2,confirmacionesCanastas:[{cantidad:2,unidades:35}],correcciones:[]};
  const complete={id:'lot-ref-2',standardNKD:true,standardMoto:'CHR',ean:'770000000002',producto:'Referencia CHR completa',puesto:'PRE 2',cantidad:50,lote:50,entregado:50,estado:'Entregada',entregas:[{id:'delivery-2',cantidad:50,patinador:'Patinador Dos'}],canastasEntregadas:1,confirmacionesCanastas:[{cantidad:1,unidades:50}],correcciones:[]};
- const state={users:{admin:{pass:'AdminTest123',role:'Admin',name:'Administrador'}},tasks:[partial,complete],tareasArchivadas:[]};
+ const state={users:{admin:{pass:'AdminTest123',role:'Admin',name:'Administrador'},patinadoruno:{passDia:'PatinadorTest123',role:'Patinador',name:'Patinador Uno',puestos:['PRE 1']}},tasks:[{...partial,codigoLoteOperacion:'KK711'},{...complete,codigoLoteOperacion:'KK711'}],tareasArchivadas:[]};
+ const oldDate='2026-11-24T08:00:00.000Z';
+ fs.writeFileSync(path.join(dataDir,'work-lots.json'),JSON.stringify([{id:'lot-chr-1',model:'CHR',number:1,codigoLoteOperacion:'KK711',createdAt:oldDate,updatedAt:oldDate,tasks:[{...partial,codigoLoteOperacion:'KK711'},{...complete,codigoLoteOperacion:'KK711'}]}]));
+ fs.writeFileSync(path.join(dataDir,'work-lot-selections.json'),JSON.stringify({'patinadoruno|CHR':{lotId:'lot-chr-1',updatedAt:oldDate,startedAt:oldDate}}));
  const statePath=path.join(dataDir,'state.json');fs.writeFileSync(statePath,JSON.stringify(state));
  const port=await freePort(),baseUrl='http://127.0.0.1:'+port;const child=spawn(process.execPath,['server.js'],{cwd:temp,env:{...process.env,PORT:String(port)},stdio:'ignore'});
  t.after(async()=>{child.kill('SIGTERM');await new Promise(resolve=>{if(child.exitCode!==null)return resolve();child.once('exit',resolve);setTimeout(resolve,1500).unref();});fs.rmSync(temp,{recursive:true,force:true});});
