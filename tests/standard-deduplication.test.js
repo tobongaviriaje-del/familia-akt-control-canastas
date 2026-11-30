@@ -41,3 +41,11 @@ test('no fusiona el mismo EAN cuando pertenece a lotes distintos',()=>{
  ];
  assert.equal(context.dedupe(tasks).length,2);
 });
+
+test('conserva la misma referencia cuando pertenece a lados/áreas distintos',()=>{
+ const tasks=[
+  {id:'derecho',standardNKD:true,standardMoto:'NKD',ean:'77001001',producto:'Torque freno',puesto:'PRE 22',area:'Derecho',codigoLoteOperacion:'KK711'},
+  {id:'izquierdo',standardNKD:true,standardMoto:'NKD',ean:'77001001',producto:'Torque freno',puesto:'PRE 22',area:'Izquierdo',codigoLoteOperacion:'KK711'}
+ ];
+ assert.deepEqual(Array.from(context.dedupe(tasks),x=>x.id).sort(),['derecho','izquierdo']);
+});
