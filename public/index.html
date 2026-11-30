@@ -815,7 +815,9 @@ function esReferenciaTorqueACauchoIzquierdo(t){
  return /torque/.test(n)||/deslizad.*cadena/.test(n)||/cadena 428/.test(n)||/caucho.*guardacadena/.test(n)||/caucho.*guarda cadena/.test(n);
 }
 function tareaConZonaCorregida(t){
- if(!t||!t.standardNKD||!esReferenciaTorqueACauchoIzquierdo(t))return t;
+ if(!t||!esReferenciaTorqueACauchoIzquierdo(t))return t;
+ const modelo=String(t.standardMoto||t.modelo||t.model||'NKD').trim().toUpperCase();
+ if(modelo!=='NKD')return t;
  return {...t,area:'Izquierdo',puesto:'Izquierdo'};
 }
 function autorizadoParaTarea(t){
