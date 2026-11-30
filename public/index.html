@@ -827,6 +827,8 @@ function tareasSinDuplicadosEstandar(tasks){
   const modelo=String(modeloDeTareaEstandar(x)||'NKD').trim().toUpperCase();
   const ean=String(x.ean||'').replace(/\s+/g,'').toUpperCase();
   const puesto=clean(normalizarPuestoEstandar(x.puesto));
+  // El área también forma parte de la identidad: conservar la misma referencia en lados o zonas distintos.
+  const area=clean(x.area);
   // EAN vacío o 0 no identifica una pieza: conservar la referencia CHR
   // por su número y las demás por nombre, sin fusionar piezas del mismo puesto.
   const identificador=(!ean||ean==='0')
@@ -835,7 +837,7 @@ function tareasSinDuplicadosEstandar(tasks){
   // Evitar duplicados entre patinadores dentro del mismo lote físico,
   // pero nunca fusionar lotes distintos (p. ej. KK766 y KK767B).
   const lote=clean(x.codigoLoteOperacion||x.loteCodigo||x.codigoLote||x.loteId||x.lpn||'');
-  return [modelo,lote,identificador,puesto].join('|');
+  return [modelo,lote,identificador,area,puesto].join('|');
  };
  const chosen=new Map(),other=[];
  for(const x of (Array.isArray(tasks)?tasks:[])){
@@ -1687,12 +1689,13 @@ function renderPatinadorChecklist(){
   const estadoColor=complete?'#e8f5e9':(del>0?'#fff3cd':'#fdecea');
   const estadoTexto=complete?'COMPLETA':(del>0?'PARCIAL':'PENDIENTE');
   const estadoBadge='<span style="display:inline-block;padding:3px 8px;border-radius:12px;font-size:11px;font-weight:700;background:'+(complete?'#2e7d32':(del>0?'#f9a825':'#c62828'))+';color:'+(del>0&&!complete?'#222':'#fff')+'">'+estadoTexto+'</span>';
+  const puestoNormalizado=normalizarPuestoEstandar(x.puesto),ladoBadge=/^Izquierdo\b/i.test(puestoNormalizado)?'<br><span class="pill" style="background:#dbeafe;color:#1e40af">LADO IZQUIERDO</span>':/^Derecho\b/i.test(puestoNormalizado)?'<br><span class="pill" style="background:#e0e7ff;color:#3730a3">LADO DERECHO</span>':'';
   const loteCell=esContinuidadEstandar(x)?celdaSaldoLote(x,assigned)+'<br><small>Continuidad del turno anterior</small>':(current&&current.role==='Patinador'?celdaSaldoLote(x,assigned):celdaSaldoLote(x,assigned)+'<br><input aria-label="Cantidad total del lote en unidades" id="stdLote'+x.id+'" type="number" min="1" step="1" value="'+(qty||'')+'" placeholder="Total piezas" style="width:95px;margin:2px 0"><button type="button" class="small secondary" onclick="guardarLoteEstandar(\''+x.id+'\')">Guardar lote</button>');
-  const canastasCell=esContinuidadEstandar(x)?'—':'<b>'+(Number(x.canastasEntregadas)||0)+'</b><br><input aria-label="Canastas entregadas ahora" id="stdCanastasQty'+x.id+'" type="number" min="1" step="1" value="1" style="width:90px;margin:2px 0"><button type="button" class="small secondary" onclick="confirmarCanastasEstandar(\''+x.id+'\')">Sumar canastas</button>';
+  const canastasCell='<b>'+(Number(x.canastasEntregadas)||0)+'</b><br><input aria-label="Canastas entregadas ahora" id="stdCanastasQty'+x.id+'" type="number" min="1" step="1" value="1" style="width:90px;margin:2px 0"><button type="button" class="small secondary" onclick="confirmarCanastasEstandar(\''+x.id+'\')">Sumar canastas</button>';
   const foto=fotoReferenciaHtml(x,modelo);
   const capCanasta=Number(String(x.cantidadCanasta??'').replace(',','.'))||0,tipoCanasta=String(x.canasta||'').trim(),nCanastas=Number(String(x.numCanastas??'').replace(',','.'))||0;
   const canastaStd=capCanasta>0?(capCanasta+' u'+(tipoCanasta?' · '+tipoCanasta:'')+(nCanastas>0?' · '+nCanastas.toLocaleString('es-CO',{maximumFractionDigits:2})+' canastas':'')):String(x.cantidadCanastaRaw||'').trim()||'—';
-  return '<tr id="stdRow'+x.id+'" style="background:'+estadoColor+'"><td><div style="display:flex;align-items:center;gap:10px;min-width:210px"><div style="flex:0 0 76px">'+foto+'</div><div style="min-width:0"><b>'+x.producto+'</b><br>'+estadoBadge+(esContinuidadEstandar(x)?'<br><small>Continuidad del turno anterior</small>':'')+'<br><small>EAN: '+(x.ean||'-')+'</small></div></div></td><td>'+x.puesto+'</td><td>'+(x.cantidadUnidad||'-')+'</td><td><small>'+canastaStd+'</small></td><td>'+loteCell+'</td><td>'+del+'</td><td><b>'+(qty>0?rest:'Por definir')+'</b></td><td>'+registro+'</td><td>'+canastasCell+'</td><td>'+corregir+'</td></tr>';
+  return '<tr id="stdRow'+x.id+'" style="background:'+estadoColor+'"><td><div style="display:flex;align-items:center;gap:10px;min-width:210px"><div style="flex:0 0 76px">'+foto+'</div><div style="min-width:0"><b>'+x.producto+'</b>'+ladoBadge+'<br>'+estadoBadge+(esContinuidadEstandar(x)?'<br><small>Continuidad del turno anterior</small>':'')+'<br><small>EAN: '+(x.ean||'-')+'</small></div></div></td><td>'+x.puesto+'</td><td>'+(x.cantidadUnidad||'-')+'</td><td><small>'+canastaStd+'</small></td><td>'+loteCell+'</td><td>'+del+'</td><td><b>'+(qty>0?rest:'Por definir')+'</b></td><td>'+registro+'</td><td>'+canastasCell+'</td><td>'+corregir+'</td></tr>';
  }).join('');
  wrap.innerHTML='<div class="grid" style="margin:8px 0"><button type="button" class="secondary" onclick="mostrarEntregasZona(\'PRE\')">📍 PRE</button><button type="button" class="secondary" onclick="mostrarEntregasZona(\'Izquierdo\')">📍 IZQUIERDO</button><button type="button" class="secondary" onclick="mostrarEntregasZona(\'Derecho\')">📍 DERECHO</button></div><p class="muted">La foto aparece al lado del nombre y EAN de cada referencia. Tócala para ampliarla. Registra las unidades entregadas por separado; las canastas se cuentan manualmente.</p><div class="scroll"><table><thead><tr><th>Referencia / EAN</th><th>Puesto</th><th>Cant. unitaria</th><th>Estándar de canasta</th><th>Lote total (unidades)</th><th>Unidades entregadas</th><th>Unidades pendientes</th><th>Registrar unidades</th><th>Canastas entregadas</th><th>Corregir saldo</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
 }
@@ -1757,7 +1760,7 @@ function registrarEntregaEstandar(id,targetIndex=null){
 }
 async function confirmarCanastasEstandar(id){
  const tasks=getTasks(),x=tasks.find(a=>String(a.id)===String(id));
- if(!x||!x.standardNKD){alert('No encontré esta referencia del estándar.');return;}
+ if(!x||!(x.standardNKD||esContinuidadEstandar(x))){alert('No encontré esta referencia del estándar.');return;}
  if(!current){alert('Inicia sesión para registrar canastas.');return;}
  if(current.role==='Patinador'&&!tareaAsignadaAlPatinador(x)){alert('Esta referencia no está asignada a tu usuario.');return;}
  if(!['Patinador','Admin','Coordinador'].includes(current.role)){alert('Tu usuario no tiene permiso para registrar canastas.');return;}
