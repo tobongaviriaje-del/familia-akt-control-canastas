@@ -50,6 +50,15 @@ function buildLimitedDashboard(){
  if(!panel||!box||!window.current && typeof current==='undefined')return;
  var role=current&&current.role;
  if(role!=='Supervisor'&&role!=='Coordinador')return;
+ var appView=document.getElementById('appView');
+ if(appView){
+  appView.classList.add('akt-limited-view');
+  if(!document.getElementById('aktIntelLimitedRoleStyle')){
+   var limitedStyle=document.createElement('style');limitedStyle.id='aktIntelLimitedRoleStyle';
+   limitedStyle.textContent='#appView.akt-limited-view> :not(#patinadorProgressPanel){display:none!important}#appView.akt-limited-view>#patinadorProgressPanel{display:block!important;margin-top:14px}';
+   document.head.appendChild(limitedStyle);
+  }
+ }
  panel.classList.remove('hidden');
  var source=Array.isArray(skaterWorkLotProgress)?skaterWorkLotProgress:[];
  if(skaterWorkLotProgress===null&&!skaterWorkLotProgressLoading&&!skaterWorkLotProgressError){box.innerHTML='<p class="notice">Consultando porcentajes reales de producción…</p>';cargarDatosProgresoPatinadores();return;}
