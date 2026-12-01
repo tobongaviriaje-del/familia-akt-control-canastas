@@ -52,6 +52,7 @@ function buildLimitedDashboard(){
  if(role!=='Supervisor'&&role!=='Coordinador')return;
  panel.classList.remove('hidden');
  var source=Array.isArray(skaterWorkLotProgress)?skaterWorkLotProgress:[];
+ if(skaterWorkLotProgress===null&&!skaterWorkLotProgressLoading&&!skaterWorkLotProgressError){box.innerHTML='<p class="notice">Consultando porcentajes reales de producción…</p>';cargarDatosProgresoPatinadores();return;}
  if(skaterWorkLotProgressLoading){box.innerHTML='<p class="notice">Consultando porcentajes reales de producción…</p>';return;}
  if(skaterWorkLotProgressError){box.innerHTML='<p class="error">'+esc(skaterWorkLotProgressError)+'</p><button type="button" class="secondary" id="aktIntelRetry">Reintentar</button>';var retry=document.getElementById('aktIntelRetry');if(retry)retry.onclick=function(){cargarDatosProgresoPatinadores(true);};return;}
  if(source.length&&!source.every(function(lot){return lot&&Array.isArray(lot.skaters)&&typeof lot.percentage==='number';})){
