@@ -120,7 +120,7 @@ function buildAdminDashboard(){
  var rows=Array.from(box.querySelectorAll('table tbody tr')).map(function(tr){
   var cells=Array.from(tr.querySelectorAll('td')).map(function(td){return td.textContent.trim();});
   if(cells.length<4)return null;
-  var match=(cells[cells.length-1]||'').match(/(\\d+(?:[.,]\\d+)?)\\s*%/);
+  var match=(cells[cells.length-1]||'').match(/(\d+(?:[.,]\d+)?)\s*%/);
   if(!match)return null;
   return {label:cells[0]+' · '+cells[1]+' / '+cells[2],percentage:Number(match[1].replace(',','.'))};
  }).filter(Boolean);
