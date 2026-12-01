@@ -112,7 +112,7 @@ function buildAdminDashboard(){
  var allLots=skaterWorkLotProgress.filter(function(lot){return lot&&Array.isArray(lot.tasks);}).map(function(lot){
   var total=0,delivered=0;
   lot.tasks.forEach(function(task){
-   var target=typeof unidadesObjetivoEstandar==='function'?Number(unidadesObjetivoEstandar(task)):Number(task.cantidad||task.objetivo||0);
+   var target=typeof unidadesObjetivoEstandar==='function'?Number(unidadesObjetivoEstandar(task)):(Number(task.continuidadDeTareaId?task.cantidad:0)||Number(task.lote)||Number(task.cantidad)||((Number(task.cantidadCanasta)||0)*(Number(task.numCanastas)||0))||Number(task.cantidadUnidad)||0);
    target=Math.max(0,target||0);total+=target;delivered+=Math.min(target,Math.max(0,Number(task.entregado)||0));
   });
   return {model:String(lot.model||'Modelo'),code:String(lot.codigoLoteOperacion||('Lote '+(lot.number||''))),number:lot.number,label:String(lot.model||'Modelo')+' · '+String(lot.codigoLoteOperacion||('Lote '+(lot.number||''))),percentage:total?100*delivered/total:0,total:total,delivered:delivered};
