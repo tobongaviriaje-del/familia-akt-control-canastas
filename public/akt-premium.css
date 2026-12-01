@@ -1,0 +1,62 @@
+/* AKT Premium UI — capa exclusivamente visual. No modifica lógica, permisos ni datos. */
+:root{
+ --akt-ink:#10243b;--akt-navy:#071b32;--akt-blue:#0756a5;--akt-red:#d7193f;
+ --akt-muted:#65758a;--akt-line:#e4eaf1;--akt-surface:#fff;--akt-bg:#f3f6fa;
+ --akt-shadow:0 12px 32px rgba(16,36,59,.075);--akt-radius:20px;
+}
+html{background:var(--akt-bg);scroll-behavior:smooth}
+body{background:radial-gradient(ellipse at 85% -12%,rgba(12,93,165,.10),transparent 34%),var(--akt-bg);color:var(--akt-ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:-.012em}
+body>header{position:sticky;top:0;z-index:30;background:rgba(7,27,50,.96);backdrop-filter:blur(16px);box-shadow:0 8px 28px rgba(3,16,31,.18);border-bottom:1px solid rgba(255,255,255,.10)}
+body>header .topbar{max-width:1440px;margin:auto;padding:13px 24px;color:#fff}
+.brandLine{gap:14px}.headerLogo{filter:drop-shadow(0 4px 12px rgba(0,0,0,.25))}
+.brandLine h1{font-size:19px!important;letter-spacing:.12em;font-weight:850;color:#fff;margin:0}
+.brandLine div div{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:#b9cce0}
+main{max-width:1440px;margin:0 auto;padding:26px 24px 56px}
+#appView>.topbar{padding:22px 24px;margin:0 0 20px;border-radius:var(--akt-radius);background:linear-gradient(115deg,#092847,#0d477b 72%,#145d91);color:#fff;box-shadow:var(--akt-shadow);border:1px solid rgba(255,255,255,.12)}
+#appView>.topbar h2{font-size:clamp(22px,3vw,30px);font-weight:850;letter-spacing:-.035em;margin:0 0 6px;color:#fff}
+#appView>.topbar .pill{display:inline-flex;margin-top:5px;padding:6px 11px;border-radius:999px;background:rgba(255,255,255,.14);color:#fff;font-weight:750}
+.card{background:var(--akt-surface);border:1px solid var(--akt-line);border-radius:var(--akt-radius);box-shadow:var(--akt-shadow);padding:22px;margin:0 0 18px}
+.card .card{box-shadow:none;background:#f8fafc;border-color:#e8edf3;border-radius:15px}
+.card h2{color:var(--akt-ink);font-size:21px;font-weight:820;letter-spacing:-.025em}
+.card h3{color:#183b5b;font-size:16px;font-weight:800}
+.muted,.pro-note{color:var(--akt-muted)}
+button,.button{border:0!important;border-radius:11px!important;padding:11px 16px!important;font-weight:750!important;letter-spacing:-.01em;box-shadow:0 4px 10px rgba(7,58,105,.12);transition:transform .16s ease,box-shadow .16s ease,filter .16s ease}
+button:not(:disabled):hover{transform:translateY(-1px);box-shadow:0 8px 18px rgba(7,58,105,.18);filter:brightness(1.03)}
+button:not(.secondary):not(.danger){background:linear-gradient(135deg,#0756a5,#0878c9)!important;color:#fff!important}
+button.secondary{background:#eaf1f8!important;color:#16446d!important;border:1px solid #d8e4ef!important;box-shadow:none}
+button.danger{background:linear-gradient(135deg,#b71937,#e12c4e)!important;color:#fff!important}
+button:disabled{opacity:.55;cursor:not-allowed}
+input,select,textarea{border:1px solid #d8e1eb!important;border-radius:10px!important;background:#fff!important;color:var(--akt-ink)!important;padding:11px 12px!important;min-height:42px;box-shadow:inset 0 1px 2px rgba(16,36,59,.025);transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus,textarea:focus{outline:none!important;border-color:#3184c5!important;box-shadow:0 0 0 3px rgba(49,132,197,.14)!important}
+label{font-size:13px;font-weight:750;color:#344b63;gap:7px}
+table{border-collapse:separate!important;border-spacing:0!important;width:100%;font-size:13px}
+th{background:#edf3f8!important;color:#29435e!important;text-transform:uppercase;font-size:10px!important;letter-spacing:.07em;font-weight:850!important;position:sticky;top:0;z-index:1}
+th,td{padding:12px 13px!important;border-bottom:1px solid #e8edf3!important}
+tbody tr:nth-child(even){background:#f9fbfd}
+tbody tr:hover{background:#eef6fc}
+.scroll,.pro-table{border:1px solid var(--akt-line);border-radius:13px;background:#fff}
+.notice{border:1px solid #dce8f2;border-left:4px solid var(--akt-blue);border-radius:12px;background:#f4f8fc;padding:14px 16px;color:#29445f}
+.error{color:#b4233c;font-weight:700}
+.pill{border-radius:999px}
+#loginView{max-width:490px;margin:42px auto;padding:30px;border-radius:24px;box-shadow:0 24px 70px rgba(7,27,50,.14)}
+#loginView .loginBrandBlock{margin-bottom:18px}
+#loginView .loginBrandBlock h2{font-size:25px;font-weight:850}
+#professionalControl .pro-kpi{border:1px solid #e5ebf2;border-radius:15px;background:linear-gradient(145deg,#fff,#f8fbfe);box-shadow:0 5px 16px rgba(16,36,59,.045)}
+#professionalControl .pro-kpi strong{font-size:28px;letter-spacing:-.04em}
+#professionalControl .pro-progress{height:9px;background:#e8eef5}
+#professionalControl .pro-progress i{background:linear-gradient(90deg,#0877b9,#16a6a0);border-radius:999px}
+#professionalControl .pro-status{border-radius:999px;font-size:12px}
+#professionalControl .pro-toolbar{gap:12px}
+#professionalControl .pro-actions{gap:9px}
+#appView.cc-supervisor-view>.topbar{border-radius:20px}
+@media(max-width:760px){
+ main{padding:14px 12px 36px}
+ body>header .topbar{padding:10px 14px}
+ #appView>.topbar{padding:18px;margin-bottom:14px}
+ .card{padding:16px;border-radius:16px;margin-bottom:13px}
+ #loginView{margin:22px auto;padding:22px}
+ button{min-height:42px}
+ table{font-size:12px}
+ th,td{padding:10px!important}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
