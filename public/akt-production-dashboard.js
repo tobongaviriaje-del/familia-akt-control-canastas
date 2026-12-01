@@ -109,29 +109,47 @@ function buildAdminDashboard(){
   var emptyRefresh=document.getElementById('aktAdminIntelRefresh');if(emptyRefresh)emptyRefresh.onclick=function(){cargarDatosProgresoPatinadores(true);};
   return;
  }
- var lots=skaterWorkLotProgress.filter(function(lot){return lot&&Array.isArray(lot.tasks);}).map(function(lot){
+ var allLots=skaterWorkLotProgress.filter(function(lot){return lot&&Array.isArray(lot.tasks);}).map(function(lot){
   var total=0,delivered=0;
   lot.tasks.forEach(function(task){
    var target=typeof unidadesObjetivoEstandar==='function'?Number(unidadesObjetivoEstandar(task)):Number(task.cantidad||task.objetivo||0);
    target=Math.max(0,target||0);total+=target;delivered+=Math.min(target,Math.max(0,Number(task.entregado)||0));
   });
-  return {label:String(lot.model||'Modelo')+' · '+String(lot.codigoLoteOperacion||('Lote '+(lot.number||''))),percentage:total?100*delivered/total:0,total:total,delivered:delivered};
+  return {model:String(lot.model||'Modelo'),code:String(lot.codigoLoteOperacion||('Lote '+(lot.number||''))),number:lot.number,label:String(lot.model||'Modelo')+' · '+String(lot.codigoLoteOperacion||('Lote '+(lot.number||''))),percentage:total?100*delivered/total:0,total:total,delivered:delivered};
  });
  var rows=Array.from(box.querySelectorAll('table tbody tr')).map(function(tr){
   var cells=Array.from(tr.querySelectorAll('td')).map(function(td){return td.textContent.trim();});
   if(cells.length<4)return null;
-  var match=(cells[cells.length-1]||'').match(/(\d+(?:[.,]\d+)?)\s*%/);
+  var match=(cells[cells.length-1]||'').match(/(\\d+(?:[.,]\\d+)?)\\s*%/);
   if(!match)return null;
   return {label:cells[0]+' · '+cells[1]+' / '+cells[2],percentage:Number(match[1].replace(',','.'))};
  }).filter(Boolean);
+ var models=Array.from(new Set(allLots.map(function(lot){return lot.model;}))).sort();
+ if(models.indexOf(selectedModel)<0)selectedModel='Todos';
+ var modelLots=allLots.filter(function(lot){return selectedModel==='Todos'||lot.model===selectedModel;});
+ var codes=Array.from(new Set(modelLots.map(function(lot){return lot.code;}))).sort();
+ if(codes.indexOf(selectedLot)<0)selectedLot='Todos';
+ var lots=modelLots.filter(function(lot){return selectedLot==='Todos'||lot.code===selectedLot;});
+ var filteredRows=rows.filter(function(row){
+  var label=String(row.label||'');
+  return (selectedModel==='Todos'||label.indexOf(selectedModel)>=0)&&(selectedLot==='Todos'||label.indexOf(selectedLot)>=0);
+ });
  var total=lots.reduce(function(sum,x){return sum+x.total;},0),delivered=lots.reduce(function(sum,x){return sum+x.delivered;},0),avg=total?100*delivered/total:0;
+ var lotTable=lots.map(function(lot){return [esc(lot.model),esc(lot.code),'<b>'+fmt(lot.percentage)+'%</b>'];});
+ var skaterTable=filteredRows.map(function(row){return [esc(row.label),'<b>'+fmt(row.percentage)+'%</b>'];});
  var html='<section class="akt-intel-dashboard akt-intel-card" style="margin-bottom:14px"><div class="akt-intel-head"><div><h2>Inteligencia de producción</h2><p>Vista gerencial de lotes activos y cumplimiento por patinador</p></div><button type="button" class="akt-intel-refresh" id="aktAdminIntelRefresh">↻ Actualizar</button></div>'+
+  '<div class="akt-intel-filters" style="margin-top:12px"><label>Modelo<select id="aktAdminIntelModel"><option>Todos</option>'+models.map(function(m){return '<option'+(m===selectedModel?' selected':'')+'>'+esc(m)+'</option>';}).join('')+'</select></label><label>Lote<select id="aktAdminIntelLot"><option>Todos</option>'+codes.map(function(c){return '<option'+(c===selectedLot?' selected':'')+'>'+esc(c)+'</option>';}).join('')+'</select></label></div>'+
   '<div class="akt-intel-kpis" style="margin-top:14px"><div class="akt-intel-kpi"><span>LOTES ACTIVOS</span><strong>'+lots.length+'</strong></div><div class="akt-intel-kpi"><span>AVANCE GLOBAL</span><strong>'+fmt(avg)+'%</strong></div><div class="akt-intel-kpi"><span>UNIDADES ENTREGADAS</span><strong>'+fmt(delivered)+'</strong></div></div>'+
   '<div class="akt-intel-grid" style="margin-top:12px"><section class="akt-intel-card"><h3>Entregado vs. pendiente</h3><div class="akt-intel-donut-wrap">'+donut(avg)+'<div class="akt-intel-legend"><div><i class="akt-intel-dot"></i>Entregado '+fmt(avg)+'%</div><div><i class="akt-intel-dot pending"></i>Pendiente '+fmt(100-avg)+'%</div></div></div></section><section class="akt-intel-card"><h3>Avance por lote</h3>'+barRows(lots)+'</section></div>'+
-  '<section class="akt-intel-card" style="margin-top:12px"><h3>Comparativo por patinador</h3>'+barRows(rows)+'</section></section>';
+  '<section class="akt-intel-card" style="margin-top:12px"><h3>Comparativo por patinador</h3>'+barRows(filteredRows)+'</section>'+
+  '<section class="akt-intel-card" style="margin-top:12px"><h3>Tabla de lotes activos</h3>'+tableRows(lotTable,['Modelo','Lote','Avance'])+'</section>'+
+  '<section class="akt-intel-card" style="margin-top:12px"><h3>Tabla comparativa de patinadores</h3>'+tableRows(skaterTable,['Patinador / lote','Entrega'])+'</section></section>';
  var old=box.querySelector('.akt-admin-intel-injected');if(old)old.remove();
  var wrapper=document.createElement('div');wrapper.className='akt-admin-intel-injected';wrapper.innerHTML=html;box.insertBefore(wrapper,box.firstChild);
  var btn=document.getElementById('aktAdminIntelRefresh');if(btn)btn.onclick=function(){cargarDatosProgresoPatinadores(true);};
+ var modelSelect=document.getElementById('aktAdminIntelModel'),lotSelect=document.getElementById('aktAdminIntelLot');
+ if(modelSelect)modelSelect.onchange=function(){selectedModel=this.value;selectedLot='Todos';buildAdminDashboard();};
+ if(lotSelect)lotSelect.onchange=function(){selectedLot=this.value;buildAdminDashboard();};
 }
 if(typeof originalRender==='function'){
  window.renderProgresoPatinadores=function(){
