@@ -91,7 +91,15 @@ function buildLimitedDashboard(){
 }
 function buildAdminDashboard(){
  var box=document.getElementById('patinadorProgressAdmin');
- if(!box||!Array.isArray(skaterWorkLotProgress)||!skaterWorkLotProgress.length)return;
+ if(!box||!Array.isArray(skaterWorkLotProgress))return;
+ if(!skaterWorkLotProgress.length){
+  var previous=box.querySelector('.akt-admin-intel-injected');if(previous)previous.remove();
+  var empty=document.createElement('div');empty.className='akt-admin-intel-injected';
+  empty.innerHTML='<section class="akt-intel-dashboard akt-intel-card" style="margin-bottom:14px"><div class="akt-intel-head"><div><h2>Inteligencia de producción</h2><p>Tablero gerencial · avance por lote y entrega por patinador</p></div><button type="button" class="akt-intel-refresh" id="aktAdminIntelRefresh">↻ Actualizar</button></div><div class="akt-intel-empty" style="margin-top:14px">No hay lotes activos disponibles en este entorno de pruebas. Para mostrar porcentajes reales se necesita cargar una copia de solo lectura de los lotes activos.</div></section>';
+  box.insertBefore(empty,box.firstChild);
+  var emptyRefresh=document.getElementById('aktAdminIntelRefresh');if(emptyRefresh)emptyRefresh.onclick=function(){cargarDatosProgresoPatinadores(true);};
+  return;
+ }
  var lots=skaterWorkLotProgress.filter(function(lot){return lot&&Array.isArray(lot.tasks);}).map(function(lot){
   var total=0,delivered=0;
   lot.tasks.forEach(function(task){
