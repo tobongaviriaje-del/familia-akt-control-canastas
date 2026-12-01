@@ -60,3 +60,34 @@ tbody tr:hover{background:#eef6fc}
  th,td{padding:10px!important}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+
+/* Refinamientos sobre componentes que ya existen en Familia AKT */
+.grid{align-items:stretch;gap:14px}
+.grid>button{min-height:46px}
+.stat{font-size:clamp(25px,3vw,34px);font-weight:850;letter-spacing:-.035em;color:var(--akt-blue);font-variant-numeric:tabular-nums}
+.camera{border:1.5px dashed #9aafc4;background:linear-gradient(145deg,#f8fbfe,#eef4f9);color:#3c5873}
+.modal{background:rgba(3,16,31,.68);backdrop-filter:blur(5px)}
+.modalBox{border:1px solid rgba(255,255,255,.6);border-radius:20px;box-shadow:0 28px 90px rgba(3,16,31,.3)}
+#referencePhotosAdminPanel input[type=file]{padding:9px!important;background:#f7fafd!important;border-style:dashed!important}
+#standardChecklist{border-color:#dce7f1}
+#standardChecklist>h2{padding-bottom:12px;border-bottom:1px solid #e8eef4}
+#standardItems img{max-width:100%;height:auto;object-fit:contain;border-radius:12px}
+#standardItems img,#standardChecklist img{background:#fff}
+#patinadorProgressPanel .scroll,#historialTareasPanel .scroll,#taskListCard .scroll{overflow:auto;overscroll-behavior-x:contain}
+#appView.cc-coordinator-view>.topbar{border-radius:var(--akt-radius)}
+#appView.cc-coordinator-view .card,#appView.cc-supervisor-view .card{box-shadow:var(--akt-shadow)}
+#appView.cc-supervisor-view .akt-supervisor-stat{border-color:#e2eaf2}
+#appView.cc-supervisor-view .akt-active-lot{transition:box-shadow .18s ease,transform .18s ease}
+#appView.cc-supervisor-view .akt-active-lot:hover{box-shadow:0 12px 28px rgba(11,44,80,.12);transform:translateY(-1px)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid rgba(49,132,197,.38)!important;outline-offset:2px}
+@media(max-width:560px){
+ .grid{gap:9px}
+ .modal{padding:10px}
+ .modalBox{padding:16px;max-height:94vh;border-radius:16px}
+ #appView.cc-supervisor-view .akt-supervisor-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+ #appView.cc-supervisor-view .akt-supervisor-stat{padding:10px 8px}
+ #appView.cc-supervisor-view .akt-supervisor-stat strong{font-size:clamp(19px,6vw,25px)}
+ #appView.cc-supervisor-view .akt-supervisor-stat span{font-size:10px}
+ #standardItems img,#standardChecklist img{max-width:100%;height:auto}
+}
