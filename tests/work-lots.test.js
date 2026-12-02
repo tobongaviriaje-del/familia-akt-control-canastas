@@ -81,6 +81,7 @@ test('el endpoint de avance entrega solo el lote vigente por modelo y no altera 
   {id:'chr-active-1',standardNKD:true,standardMoto:'CHR',ean:'770000000003',puesto:'PRE 3',cantidad:80,entregado:10},
   {id:'cr4-active-1',standardNKD:true,standardMoto:'CR4 125',codigoLoteOperacion:'CR4-TODAY',puesto:'PRE 4',cantidad:100,entregado:25}
  ]};
+ const today=new Date().toISOString();
  const workLots=[
   {id:'nkd-old',model:'NKD',number:11,codigoLoteOperacion:'NKD-OLD',tasks:[{id:'nkd-historic-1',cantidad:500}]},
   {id:'nkd-current',model:'NKD',number:12,codigoLoteOperacion:'NKD-CURRENT',tasks:[{id:'nkd-active-1',ean:'770000000001',puesto:'PRE 1',cantidad:100,entregado:20},{id:'nkd-active-2',ean:'770000000002',puesto:'PRE 2',cantidad:100,entregado:0}]},
@@ -95,12 +96,12 @@ test('el endpoint de avance entrega solo el lote vigente por modelo y no altera 
  fs.writeFileSync(path.join(dataDir,'state.json'),JSON.stringify(state));
  fs.writeFileSync(path.join(dataDir,'work-lots.json'),JSON.stringify(workLots));
  fs.writeFileSync(path.join(dataDir,'work-lot-selections.json'),JSON.stringify({
-  'patinadornkd|NKD':{lotId:'nkd-current',updatedAt:'2026-11-24T08:00:00.000Z',startedAt:'2026-11-24T08:00:00.000Z'},
-  'patinadorchr|CHR':{lotId:'chr-current',updatedAt:'2026-11-24T08:05:00.000Z',startedAt:'2026-11-24T08:05:00.000Z'},
-  'patinadorcr4|CR4 125':{lotId:'active-CR4 125',updatedAt:'2026-11-24T08:10:00.000Z',startedAt:'2026-11-24T08:10:00.000Z'},
-  'juanesteban|NKD':{lotId:'prepared-nkd',updatedAt:'2026-11-24T08:11:00.000Z',startedAt:null},
-  'juanesteban|CHR':{lotId:'completed-chr',updatedAt:'2026-11-24T08:12:00.000Z',startedAt:'2026-11-24T08:12:00.000Z'},
-  'juanesteban|XRS-180':{lotId:'stale-xrs',updatedAt:'2026-11-24T08:13:00.000Z',startedAt:null}
+  'patinadornkd|NKD':{lotId:'nkd-current',updatedAt:today,startedAt:today},
+  'patinadorchr|CHR':{lotId:'chr-current',updatedAt:today,startedAt:today},
+  'patinadorcr4|CR4 125':{lotId:'active-CR4 125',updatedAt:today,startedAt:today},
+  'juanesteban|NKD':{lotId:'prepared-nkd',updatedAt:today,startedAt:null},
+  'juanesteban|CHR':{lotId:'completed-chr',updatedAt:today,startedAt:today},
+  'juanesteban|XRS-180':{lotId:'stale-xrs',updatedAt:today,startedAt:null}
  }));
   const port=await freePort(),baseUrl='http://127.0.0.1:'+port;const child=spawn(process.execPath,['server.js'],{cwd:temp,env:{...process.env,PORT:String(port)},stdio:'ignore'});
  t.after(async()=>{child.kill('SIGTERM');await new Promise(resolve=>{if(child.exitCode!==null)return resolve();child.once('exit',resolve);setTimeout(resolve,1500).unref();});fs.rmSync(temp,{recursive:true,force:true});});

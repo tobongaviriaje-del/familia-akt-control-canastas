@@ -190,13 +190,21 @@ function workLotRecentlyCompleted(row,now=new Date()){
  return !!date&&(date===today||date===workLotBogotaDateOffset(today,-1));
 }
 function workLotVisibleRows(row,rows){
- const sameModel=rows.filter(x=>x&&x.model===row.model);
  const today=workLotBogotaDate(new Date().toISOString());
- const workedToday=sameModel.filter(x=>workLotBogotaDate(x.updatedAt||x.createdAt)===today);
- const lastWorkedNumber=Math.max(workLotNumber(row.number),...workedToday.map(x=>workLotNumber(x.number)));
- const next=sameModel.find(x=>workLotNumber(x.number)===lastWorkedNumber+1);
- const visible=new Map([...workedToday,row,next].filter(Boolean).map(x=>[String(x.id),x]));
- return [...visible.values()].sort((a,b)=>workLotNumber(a.number)-workLotNumber(b.number)).map(x=>({id:x.id,number:x.number}));
+ // Una selección explícita cuenta como actividad del día aunque la ficha sea antigua.
+ // Los lotes históricos permanecen guardados; solo se excluyen de la lista operativa.
+ const selections=readWorkLotSelections();
+ const activityByLot=new Map();
+ for(const selection of Object.values(selections)){
+  if(!selection||!selection.lotId)continue;
+  const activityDate=workLotBogotaDate(selection.updatedAt||selection.startedAt||'');
+  if(activityDate===today)activityByLot.set(String(selection.lotId),today);
+ }
+ return rows.filter(x=>x&&x.model===row.model&&(
+   workLotBogotaDate(x.updatedAt||x.createdAt||'')===today||activityByLot.get(String(x.id))===today
+  ))
+  .sort((a,b)=>workLotNumber(a.number)-workLotNumber(b.number))
+  .map(x=>({id:x.id,number:x.number}));
 }
 function workLotResponse(row,user,username,rows){
  const legacyCodes=[...new Set((row.tasks||[]).map(t=>String(t&&t.codigoLoteOperacion||'').trim().toUpperCase()).filter(Boolean))];
@@ -504,6 +512,7 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
   // No inferir actividad por coincidencia de IDs con state.tasks: los lotes
   // guardados pueden tener instantáneas válidas con IDs distintos.
   const savedLots=readWorkLots(),selections=readWorkLotSelections(),activeByLot=new Map();
+  const todayBogota=workLotBogotaDate(new Date().toISOString());
   const users=state.users&&typeof state.users==='object'?state.users:{};
   // Limitar el tablero a códigos de lote que siguen activos en state.tasks.
   // Las instantáneas de work-lots pueden tener IDs distintos a las tareas activas.
@@ -519,6 +528,8 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
   }
   for(const [selectionKey,selection] of Object.entries(selections)){
    if(!selection||!selection.lotId)continue;
+   // No mostrar selecciones de jornadas anteriores, aunque el lote siga pendiente.
+   if(workLotBogotaDate(selection.updatedAt||selection.startedAt)!==todayBogota)continue;
    const split=selectionKey.lastIndexOf('|');
    if(split<=0)continue;
    const actorKey=workLotNorm(selectionKey.slice(0,split)),model=workLotModel(selectionKey.slice(split+1));
@@ -1286,7 +1297,7 @@ writeState(state);const responseState=JSON.parse(JSON.stringify(state));delete r
 }catch(e){console.error('Error guardando estado:',e);res.writeHead(400);res.end(JSON.stringify({error:'JSON invalido'}));}});return;
 }
 if(p==='/favicon.ico'&&req.method==='GET'){
- return fs.readFile(path.join(ROOT,'icon.svg'),(err,data)=>{
+ return fs.readFile(path.join(ROOT,'familia-akt-logo.svg'),(err,data)=>{
   if(err){res.writeHead(404);return res.end('Not found');}
   res.writeHead(200,{'Content-Type':'image/svg+xml; charset=utf-8','Cache-Control':'public, max-age=86400'});
   res.end(data);

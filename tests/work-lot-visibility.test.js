@@ -22,11 +22,11 @@ async function request(baseUrl,route,{token,method='GET',body}={}){
  const response=await fetch(baseUrl+route,{method,headers,body:body===undefined?undefined:JSON.stringify(body)});
  const text=await response.text();let data;try{data=JSON.parse(text);}catch{data=text;}return {status:response.status,data};
 }
-test('Patinadores solo reciben lotes trabajados hoy, el seleccionado y el siguiente',async t=>{
+test('Patinadores solo reciben lotes con actividad durante el día vigente',async t=>{
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'akt-work-lot-visibility-'));
  const dataDir=path.join(temp,'data');fs.mkdirSync(dataDir,{recursive:true});fs.mkdirSync(path.join(temp,'public'));
  fs.copyFileSync(path.join(repoRoot,'server.js'),path.join(temp,'server.js'));
- fs.copyFileSync(path.join(repoRoot,'public/icon.svg'),path.join(temp,'public/icon.svg'));
+ fs.copyFileSync(path.join(repoRoot,'public/familia-akt-logo.svg'),path.join(temp,'public','familia-akt-logo.svg'));
  const now=new Date().toISOString(),old='2024-01-15T12:00:00-05:00';
  const state={users:{patinador1:{pass:'Patinador123',role:'Patinador',name:'Patinador Uno',puestos:['PRE 1']}},tasks:[{id:'active',standardNKD:true,standardMoto:'CHR',puesto:'PRE 1',cantidad:80,entregado:12}]};
  const lots=[
@@ -38,7 +38,7 @@ test('Patinadores solo reciben lotes trabajados hoy, el seleccionado y el siguie
  ];
  fs.writeFileSync(path.join(dataDir,'state.json'),JSON.stringify(state));
  fs.writeFileSync(path.join(dataDir,'work-lots.json'),JSON.stringify(lots));
- fs.writeFileSync(path.join(dataDir,'work-lot-selections.json'),JSON.stringify({'patinador1|CHR':{lotId:'chr-today-3'}}));
+ fs.writeFileSync(path.join(dataDir,'work-lot-selections.json'),JSON.stringify({'patinador1|CHR':{lotId:'chr-today-3',startedAt:old,updatedAt:now}}));
  const beforeState=fs.readFileSync(path.join(dataDir,'state.json'),'utf8'),beforeLots=fs.readFileSync(path.join(dataDir,'work-lots.json'),'utf8');
  const port=await freePort(),baseUrl='http://127.0.0.1:'+port;
  const child=spawn(process.execPath,['server.js'],{cwd:temp,env:{...process.env,PORT:String(port)},stdio:'ignore'});
@@ -49,7 +49,7 @@ test('Patinadores solo reciben lotes trabajados hoy, el seleccionado y el siguie
  const result=await request(baseUrl,'/api/work-lots?model=CHR&username=patinador1',{token:login.data.token});
  assert.equal(result.status,200,JSON.stringify(result.data));
  assert.equal(result.data.lot.id,'chr-today-3');
- assert.deepEqual(result.data.lots.map(x=>x.id),['chr-today-2','chr-today-3','chr-next-4']);
+ assert.deepEqual(result.data.lots.map(x=>x.id),['chr-today-2','chr-today-3']);
  const favicon=await request(baseUrl,'/favicon.ico');
  assert.equal(favicon.status,200,'el navegador debe recibir el icono y no un 404');
  assert.match(favicon.data,/svg/i);
