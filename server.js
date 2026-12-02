@@ -197,7 +197,7 @@ function workLotVisibleRows(row,rows){
  const activityByLot=new Map();
  for(const selection of Object.values(selections)){
   if(!selection||!selection.lotId)continue;
-  const activityDate=workLotBogotaDate(selection.startedAt||selection.updatedAt||'');
+  const activityDate=workLotBogotaDate(selection.updatedAt||selection.startedAt||'');
   if(activityDate===today)activityByLot.set(String(selection.lotId),today);
  }
  return rows.filter(x=>x&&x.model===row.model&&(
@@ -529,7 +529,7 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
   for(const [selectionKey,selection] of Object.entries(selections)){
    if(!selection||!selection.lotId)continue;
    // No mostrar selecciones de jornadas anteriores, aunque el lote siga pendiente.
-   if(workLotBogotaDate(selection.startedAt||selection.updatedAt)!==todayBogota)continue;
+   if(workLotBogotaDate(selection.updatedAt||selection.startedAt)!==todayBogota)continue;
    const split=selectionKey.lastIndexOf('|');
    if(split<=0)continue;
    const actorKey=workLotNorm(selectionKey.slice(0,split)),model=workLotModel(selectionKey.slice(split+1));
