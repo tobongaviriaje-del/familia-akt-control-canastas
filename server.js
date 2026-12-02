@@ -190,13 +190,12 @@ function workLotRecentlyCompleted(row,now=new Date()){
  return !!date&&(date===today||date===workLotBogotaDateOffset(today,-1));
 }
 function workLotVisibleRows(row,rows){
- const sameModel=rows.filter(x=>x&&x.model===row.model);
  const today=workLotBogotaDate(new Date().toISOString());
- const workedToday=sameModel.filter(x=>workLotBogotaDate(x.updatedAt||x.createdAt)===today);
- const lastWorkedNumber=Math.max(workLotNumber(row.number),...workedToday.map(x=>workLotNumber(x.number)));
- const next=sameModel.find(x=>workLotNumber(x.number)===lastWorkedNumber+1);
- const visible=new Map([...workedToday,row,next].filter(Boolean).map(x=>[String(x.id),x]));
- return [...visible.values()].sort((a,b)=>workLotNumber(a.number)-workLotNumber(b.number)).map(x=>({id:x.id,number:x.number}));
+ // La lista operativa contiene exclusivamente lotes con actividad registrada hoy
+ // en la zona horaria de Bogotá. Los históricos permanecen guardados en disco.
+ return rows.filter(x=>x&&x.model===row.model&&workLotBogotaDate(x.updatedAt||x.createdAt)===today)
+  .sort((a,b)=>workLotNumber(a.number)-workLotNumber(b.number))
+  .map(x=>({id:x.id,number:x.number}));
 }
 function workLotResponse(row,user,username,rows){
  const legacyCodes=[...new Set((row.tasks||[]).map(t=>String(t&&t.codigoLoteOperacion||'').trim().toUpperCase()).filter(Boolean))];
@@ -1286,7 +1285,7 @@ writeState(state);const responseState=JSON.parse(JSON.stringify(state));delete r
 }catch(e){console.error('Error guardando estado:',e);res.writeHead(400);res.end(JSON.stringify({error:'JSON invalido'}));}});return;
 }
 if(p==='/favicon.ico'&&req.method==='GET'){
- return fs.readFile(path.join(ROOT,'icon.svg'),(err,data)=>{
+ return fs.readFile(path.join(ROOT,'familia-akt-logo.svg'),(err,data)=>{
   if(err){res.writeHead(404);return res.end('Not found');}
   res.writeHead(200,{'Content-Type':'image/svg+xml; charset=utf-8','Cache-Control':'public, max-age=86400'});
   res.end(data);
