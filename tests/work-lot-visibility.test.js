@@ -22,7 +22,7 @@ async function request(baseUrl,route,{token,method='GET',body}={}){
  const response=await fetch(baseUrl+route,{method,headers,body:body===undefined?undefined:JSON.stringify(body)});
  const text=await response.text();let data;try{data=JSON.parse(text);}catch{data=text;}return {status:response.status,data};
 }
-test('Patinadores solo reciben lotes trabajados hoy, el seleccionado y el siguiente',async t=>{
+test('Patinadores solo reciben lotes con actividad durante el día vigente',async t=>{
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'akt-work-lot-visibility-'));
  const dataDir=path.join(temp,'data');fs.mkdirSync(dataDir,{recursive:true});fs.mkdirSync(path.join(temp,'public'));
  fs.copyFileSync(path.join(repoRoot,'server.js'),path.join(temp,'server.js'));
@@ -49,7 +49,7 @@ test('Patinadores solo reciben lotes trabajados hoy, el seleccionado y el siguie
  const result=await request(baseUrl,'/api/work-lots?model=CHR&username=patinador1',{token:login.data.token});
  assert.equal(result.status,200,JSON.stringify(result.data));
  assert.equal(result.data.lot.id,'chr-today-3');
- assert.deepEqual(result.data.lots.map(x=>x.id),['chr-today-2','chr-today-3','chr-next-4']);
+ assert.deepEqual(result.data.lots.map(x=>x.id),['chr-today-2','chr-today-3']);
  const favicon=await request(baseUrl,'/favicon.ico');
  assert.equal(favicon.status,200,'el navegador debe recibir el icono y no un 404');
  assert.match(favicon.data,/svg/i);
