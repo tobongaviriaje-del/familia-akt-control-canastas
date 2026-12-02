@@ -30,7 +30,7 @@ assert.equal(logic.workLotBogotaDateOffset('2026-01-01', -1), '2025-12-31', 'Deb
 assert.equal(logic.workLotBogotaDateOffset('2024-03-01', -1), '2024-02-29', 'Debe manejar año bisiesto');
 
 assert.equal(logic.workLotRecentlyCompleted(rowAt('2026-11-26T17:00:00.000Z'), today), true, 'Lote completado hoy debe mostrarse');
-assert.equal(logic.workLotRecentlyCompleted(rowAt('2026-11-25T17:00:00.000Z'), today), true, 'Lote completado ayer debe mostrarse durante el día de gracia');
+assert.equal(logic.workLotRecentlyCompleted(rowAt('2026-11-25T17:00:00.000Z'), today), false, 'Un lote completado ayer no debe seguir visible hoy');
 assert.equal(logic.workLotRecentlyCompleted(rowAt('2026-11-24T17:00:00.000Z'), today), false, 'Lote completado anteayer debe ocultarse');
 assert.equal(logic.workLotRecentlyCompleted(rowAt('2026-11-26T17:00:00.000Z', 9), today), false, 'Lote incompleto no debe clasificarse como terminado');
 assert.equal(logic.workLotRecentlyCompleted({ tasks: [] }, today), false, 'Lote sin tareas no debe clasificarse como terminado');
@@ -44,4 +44,4 @@ assert.equal(logic.workLotRecentlyCompleted({ tasks: [{ cantidad: 10, entregado:
 assert.equal(logic.workLotRecentlyCompleted({ ...rowAt('2026-11-26T17:00:00.000Z', 9), updatedAt: '2026-11-26T18:00:00.000Z' }, today), false, 'Un lote reabierto debe dejar de figurar como completado aunque conserve una fecha anterior');
 assert.equal(logic.workLotRecentlyCompleted({ completedAt: '2026-11-26T17:00:00.000Z', tasks: [{ cantidad: 0, entregado: 0 }] }, today), false, 'Un lote sin objetivo positivo no se considera completado');
 
-process.stdout.write('OK: fechas Bogotá, límites de día, mes/año, bisiesto, ventana ayer-hoy y objetivos de continuidad.\n');
+process.stdout.write('OK: fechas Bogotá, límites de día, mes/año, bisiesto, solo día de actividad y objetivos de continuidad.\n');
