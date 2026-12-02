@@ -503,6 +503,7 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
   // No inferir actividad por coincidencia de IDs con state.tasks: los lotes
   // guardados pueden tener instantáneas válidas con IDs distintos.
   const savedLots=readWorkLots(),selections=readWorkLotSelections(),activeByLot=new Map();
+  const todayBogota=workLotBogotaDate(new Date().toISOString());
   const users=state.users&&typeof state.users==='object'?state.users:{};
   // Limitar el tablero a códigos de lote que siguen activos en state.tasks.
   // Las instantáneas de work-lots pueden tener IDs distintos a las tareas activas.
@@ -518,6 +519,8 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
   }
   for(const [selectionKey,selection] of Object.entries(selections)){
    if(!selection||!selection.lotId)continue;
+   // No mostrar selecciones de jornadas anteriores, aunque el lote siga pendiente.
+   if(workLotBogotaDate(selection.startedAt||selection.updatedAt)!==todayBogota)continue;
    const split=selectionKey.lastIndexOf('|');
    if(split<=0)continue;
    const actorKey=workLotNorm(selectionKey.slice(0,split)),model=workLotModel(selectionKey.slice(split+1));
