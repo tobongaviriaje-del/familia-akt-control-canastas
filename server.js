@@ -191,9 +191,18 @@ function workLotRecentlyCompleted(row,now=new Date()){
 }
 function workLotVisibleRows(row,rows){
  const today=workLotBogotaDate(new Date().toISOString());
- // La lista operativa contiene exclusivamente lotes con actividad registrada hoy
- // en la zona horaria de Bogotá. Los históricos permanecen guardados en disco.
- return rows.filter(x=>x&&x.model===row.model&&workLotBogotaDate(x.updatedAt||x.createdAt)===today)
+ // Una selección explícita cuenta como actividad del día aunque la ficha sea antigua.
+ // Los lotes históricos permanecen guardados; solo se excluyen de la lista operativa.
+ const selections=readWorkLotSelections();
+ const activityByLot=new Map();
+ for(const selection of Object.values(selections)){
+  if(!selection||!selection.lotId)continue;
+  const activityDate=workLotBogotaDate(selection.startedAt||selection.updatedAt||'');
+  if(activityDate===today)activityByLot.set(String(selection.lotId),today);
+ }
+ return rows.filter(x=>x&&x.model===row.model&&(
+   workLotBogotaDate(x.updatedAt||x.createdAt||'')===today||activityByLot.get(String(x.id))===today
+  ))
   .sort((a,b)=>workLotNumber(a.number)-workLotNumber(b.number))
   .map(x=>({id:x.id,number:x.number}));
 }
