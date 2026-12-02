@@ -34,9 +34,8 @@ test('cerrar turno y jornada conserva el mismo lote y todo su avance; cierre rep
  assert.equal(after.turnosCerrados.length,1);assert.ok(after.ultimoCierreTurno.archivo);
  const progressAfterNight=await request(baseUrl,'/api/admin/work-lots/progress',{token});
  assert.equal(progressAfterNight.status,200,JSON.stringify(progressAfterNight.data));
- assert.equal(progressAfterNight.data.lots.length,1,'el lote parcial iniciado debe seguir en Inteligencia aunque su última actualización sea de otro día.');
- assert.equal(progressAfterNight.data.lots[0].id,'lot-chr-1');
- assert.equal(progressAfterNight.data.lots[0].active,true);
+ assert.equal(progressAfterNight.data.lots.length,0,'un lote de una jornada anterior no debe seguir visible en Inteligencia aunque esté incompleto.');
+ assert.ok(after.tasks.some(task=>task.id==='lot-ref-1'&&task.entregado===35),'el registro y su avance deben conservarse aunque el lote salga de la vista operativa.');
  assert.equal(progressAfterNight.data.lots.some(lot=>lot.id==='lot-chr-2'),false,'un lote completamente terminado no debe aparecer en el tablero activo.');
  const repeated=await request(baseUrl,'/api/jornada/continuar-pendientes',{token,method:'POST',body:{usuario:'Administrador'}});
  assert.equal(repeated.status,409,'No debe duplicar el cierre si no hubo movimientos nuevos.');
