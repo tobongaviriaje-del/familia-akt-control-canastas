@@ -24,6 +24,7 @@ let child;
 let output = '';
 
 function fixture() {
+  const today = new Date().toISOString();
   const event = { patinador: 'Ana', cantidad: 50, fechaHora: '26/11/2026 08:00', metodo: 'manual', numeroOperacion: 'KK711', turno: 'Día' };
   const task = {
     id: 'task-1', standardNKD: true, standardMoto: 'NKD',
@@ -48,10 +49,10 @@ function fixture() {
   }, null, 2));
   fs.writeFileSync(path.join(tempDir, 'work-lots.json'), JSON.stringify([{
     id: 'lot-1', model: 'NKD', number: 711, codigoLoteOperacion: 'KK711',
-    createdAt: '2026-11-26T12:00:00.000Z', tasks: [task],
+    createdAt: today, tasks: [task],
   }], null, 2));
   fs.writeFileSync(path.join(tempDir, 'work-lot-selections.json'), JSON.stringify({
-    'ana|NKD': { lotId: 'lot-1', startedAt: '2026-11-26T12:00:00.000Z', updatedAt: '2026-11-26T12:00:00.000Z' },
+    'ana|NKD': { lotId: 'lot-1', startedAt: today, updatedAt: today },
   }, null, 2));
 }
 
