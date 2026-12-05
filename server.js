@@ -149,17 +149,6 @@ function writeWorkLotSelections(selections){
  fs.renameSync(tmp,WORK_LOT_SELECTIONS_FILE);
 }
 function workLotSelectionKey(username,model){return workLotNorm(username)+'|'+workLotModel(model);}
-function workLotBogotaDateKey(value){
- const raw=String(value||'').split('#')[0].trim();if(!raw)return '';
- const date=new Date(raw);if(!Number.isFinite(date.getTime()))return '';
- const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bogota',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(date);
- const values=Object.fromEntries(parts.filter(part=>part.type!=='literal').map(part=>[part.type,part.value]));
- return values.year+'-'+values.month+'-'+values.day;
-}
-function workLotIsCurrentDay(...values){
- const today=workLotBogotaDateKey(new Date().toISOString());
- return !!today&&values.some(value=>workLotBogotaDateKey(value)===today);
-}
 function rememberWorkLotSelection(username,model,row,started=false){
  const selections=readWorkLotSelections(),key=workLotSelectionKey(username,model),previous=selections[key]||{},now=new Date().toISOString();
  selections[key]={lotId:String(row.id),updatedAt:now,startedAt:started?(previous.lotId===String(row.id)&&previous.startedAt?previous.startedAt:now):(previous.lotId===String(row.id)?previous.startedAt||null:null)};
@@ -558,9 +547,6 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
    // GET solo recuerda la pantalla abierta: no inicia un lote.
    // Solo una selección explícita o un guardado de trabajo marca el inicio.
    if(!selection.startedAt)continue;
-   // Resumen diario por actividad/selección vigente en la fecha local de Bogotá.
-   // El lote histórico permanece intacto y puede retomarse; solo se excluye del tablero diario.
-   if(!workLotIsCurrentDay(row.updatedAt,row.createdAt,selection.updatedAt,selection.startedAt))continue;
    if(pending<=0)continue;
    const lotId=String(row.id);
    if(!activeByLot.has(lotId))activeByLot.set(lotId,{row,model,patinadores:new Set(),startedAt:selection.startedAt||selection.updatedAt||null});
