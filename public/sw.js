@@ -1,6 +1,6 @@
-const CACHE='familia-akt-v67';
+const CACHE='familia-akt-v68';
 const APP_SCRIPT='/patinador-estiba.js?v=47';
-self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>c.addAll(['/','/index.html','/manifest.json','/familia-akt-logo.svg?v=3','/icon.svg?v=6',APP_SCRIPT])))});
+self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>c.addAll(['/','/index.html','/manifest.json','/familia-akt-logo.svg?v=5','/icon.svg?v=6',APP_SCRIPT])))});
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
   const keys=await caches.keys();
   await Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)));
