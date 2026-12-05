@@ -83,7 +83,9 @@ test('deduplica el mismo movimiento cuando los registros usan alias distintos', 
 
 test('el comparativo consulta los lotes reales del servidor y no depende solo de /api/state', () => {
   assert.match(html, /fetch\('\/api\/admin\/work-lots\/progress'/);
-  assert.match(html, /combinarTareasProgreso\(\[\.\.\.legacyTasks,\.\.\.lotTasks\]\)/);
+  assert.match(html, /combinarTareasProgreso\(lotTasks\)/);
+  assert.match(html, /const adminLotCards=isSupervisor\?'':/);
+  assert.match(html, /Entrega por patinador/);
   assert.match(server, /if\(p==='\/api\/admin\/work-lots\/progress'&&req\.method==='GET'\)/);
   assert.match(server, /source:'patinador-selections\+work-lots',lots/);
   assert.match(server, /if\(!selection\.startedAt\)continue/);
