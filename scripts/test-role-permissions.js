@@ -48,15 +48,16 @@ function fixture() {
   }, null, 2));
   fs.writeFileSync(path.join(tempDir, 'work-lots.json'), JSON.stringify([{
     id: 'lot-1', model: 'NKD', number: 711, codigoLoteOperacion: 'KK711',
-    createdAt: '2026-11-26T12:00:00.000Z', tasks: [task],
+    createdAt: today, tasks: [task],
   }], null, 2));
   fs.writeFileSync(path.join(tempDir, 'work-lot-selections.json'), JSON.stringify({
-    'ana|NKD': { lotId: 'lot-1', startedAt: '2026-11-26T12:00:00.000Z', updatedAt: '2026-11-26T12:00:00.000Z' },
+    'ana|NKD': { lotId: 'lot-1', startedAt: today, updatedAt: today },
   }, null, 2));
 }
 
 
 function multiFixture() {
+  const today = new Date().toISOString();
   const makeTask = (id, model, code, ean, position, skater, target, delivered) => {
     const event = { patinador: skater, cantidad: delivered, fechaHora: '27/11/2026 08:00', metodo: 'manual', numeroOperacion: code, turno: 'Día' };
     return { id, standardNKD: true, standardMoto: model, codigoLoteOperacion: code, ean,
@@ -86,12 +87,12 @@ function multiFixture() {
   const closedHistoricalTask = makeTask('nkd-closed-yesterday', 'NKD', 'KK710', '770000000099', 'PRE 3', 'Ana', 40, 40);
   fs.writeFileSync(path.join(tempDir, 'work-lots.json'), JSON.stringify([
     { id: 'lot-nkd-closed', model: 'NKD', number: 710, codigoLoteOperacion: 'KK710', createdAt: yesterday, updatedAt: yesterday, completedAt: yesterday, tasks: [closedHistoricalTask] },
-    { id: 'lot-nkd', model: 'NKD', number: 711, codigoLoteOperacion: 'KK711', createdAt: '2026-11-27T12:00:00.000Z', updatedAt: '2026-11-27T12:00:00.000Z', tasks: nkdTasks },
-    { id: 'lot-chr', model: 'CHR', number: 900, codigoLoteOperacion: 'CH900', createdAt: '2026-11-27T12:00:00.000Z', updatedAt: '2026-11-27T12:00:00.000Z', tasks: chrTasks },
+    { id: 'lot-nkd', model: 'NKD', number: 711, codigoLoteOperacion: 'KK711', createdAt: today, updatedAt: today, tasks: nkdTasks },
+    { id: 'lot-chr', model: 'CHR', number: 900, codigoLoteOperacion: 'CH900', createdAt: today, updatedAt: today, tasks: chrTasks },
   ], null, 2));
   fs.writeFileSync(path.join(tempDir, 'work-lot-selections.json'), JSON.stringify({
-    'ana|NKD': { lotId: 'lot-nkd', startedAt: '2026-11-27T12:00:00.000Z', updatedAt: '2026-11-27T12:00:00.000Z' },
-    'beto|CHR': { lotId: 'lot-chr', startedAt: '2026-11-27T12:00:00.000Z', updatedAt: '2026-11-27T12:00:00.000Z' },
+    'ana|NKD': { lotId: 'lot-nkd', startedAt: today, updatedAt: today },
+    'beto|CHR': { lotId: 'lot-chr', startedAt: today, updatedAt: today },
   }, null, 2));
 }
 
