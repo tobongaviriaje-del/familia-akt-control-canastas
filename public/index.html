@@ -487,10 +487,9 @@ function renderProgresoPatinadores(){
  // Los lotes del servidor son la fuente vigente. El estado local es un espejo:
  // si la referencia/puesto ya existe en cualquier lote real, no volver a sumar su copia local,
  // aunque el código de operación antiguo no coincida.
- const legacyTasks=localTasks.filter(task=>
-  (task.standardNKD||esContinuidadEstandar(task))&&!workLotReferences.has(baseKey(task))
- );
- const reportTasks=combinarTareasProgreso([...legacyTasks,...lotTasks]);
+ // El endpoint protegido ya entrega los lotes realmente iniciados y vigentes hoy.
+ // No mezclar copias locales antiguas: pueden reintroducir modelos/lotes de otras jornadas.
+ const reportTasks=combinarTareasProgreso(lotTasks);
  const skaters=Object.entries(users||{}).filter(([key,u])=>u&&u.role==='Patinador');
  if(!skaters.some(([key])=>key===selectedSupervisorSkater))selectedSupervisorSkater=skaters[0]?.[0]||'';
  const activeMap=new Map();
@@ -541,8 +540,13 @@ function renderProgresoPatinadores(){
   });
   if(!found)comparisonRows.push('<tr><td>'+esc(name)+'</td><td colspan="'+(isSupervisor?'3':'6')+'" class="muted">Sin tareas estándar asignadas</td></tr>');
  });
+ const adminLotCards=isSupervisor?'':[...activeMap.values()].filter(op=>op.pending>0).map(op=>{
+  const skaterRows=skaters.map(([key,u])=>({name:u.name||u.nombre||key,progress:resumenEntregaPatinador(op.tasks,u,key)})).filter(row=>row.progress.assigned>0).sort((a,b)=>a.progress.pct-b.progress.pct||a.name.localeCompare(b.name,'es'));
+  const lotPct=pct(op.total?100*op.delivered/op.total:0);
+  return '<section class="akt-admin-lot-card" style="border:1px solid #dbe3ef;border-radius:14px;padding:14px;margin:12px 0;background:#fff"><div class="topbar"><h3 style="margin:0">'+esc(op.modelo)+' · '+esc(op.lotLabel||op.codigo||'Lote activo')+'</h3><strong>'+fmt(lotPct)+'%</strong></div><div style="height:9px;background:#e5e7eb;border-radius:8px;overflow:hidden;margin:8px 0 12px"><div style="height:9px;width:'+lotPct+'%;background:#16a34a"></div></div><b>Entrega por patinador</b>'+(skaterRows.length?skaterRows.map(row=>'<div style="display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid #e5e7eb"><span>'+esc(row.name)+'</span><strong>'+fmt(pct(row.progress.pct))+'%</strong></div>').join(''):'<p class="muted">No hay patinadores asignados a este lote activo.</p>')+'</section>';
+ }).join('');
  const comparisonTable='<div class="topbar"><h4>📊 Avance de entregas de todos los patinadores</h4><button type="button" class="small secondary" onclick="cargarDatosProgresoPatinadores(true)">↻ Actualizar datos</button></div>'+(isSupervisor?'':'<p class="muted">Datos leídos de los lotes de trabajo guardados en el servidor. Las correcciones se conservan en el historial y no se restan automáticamente de los eventos de entrega.</p>')+'<div style="overflow-x:auto"><table class="scroll" style="width:100%;min-width:'+(isSupervisor?'420px':'760px')+'"><thead><tr><th>Patinador</th><th>Modelo</th><th>Lote</th>'+(isSupervisor?'':'<th>Refs.</th><th>Entregadas</th><th>Pendientes</th>')+'<th>Avance</th></tr></thead><tbody>'+(comparisonRows.join('')||'<tr><td colspan="'+(isSupervisor?'4':'7')+'" class="muted">No hay patinadores registrados.</td></tr>')+'</tbody></table></div>';
- box.innerHTML='<h4>📦 Seguimiento por patinador</h4>'+(isSupervisor?'':'<p class="muted">Consulta el avance individual y compara todos los patinadores, sin limitarse al lote actual.</p><div style="display:flex;flex-wrap:wrap;gap:4px">'+(buttons||'<p class="muted">No hay patinadores registrados.</p>')+'</div>')+comparisonTable+(!isSupervisor&&selected?'<h4>Detalle de: '+esc(selected[1].name||selected[1].nombre||selected[0])+'</h4>'+progressCard('Lote actual',active,selected[1],selected[0],false)+progressCard('Lote siguiente',next,selected[1],selected[0],true):'');
+ box.innerHTML='<h4>📦 Seguimiento por patinador</h4>'+(isSupervisor?'':'<p class="muted">Lotes con actividad vigente en la jornada de hoy. El historial permanece guardado y no se mezcla con este tablero.</p>'+adminLotCards+'<div style="display:flex;flex-wrap:wrap;gap:4px">'+(buttons||'<p class="muted">No hay patinadores registrados.</p>')+'</div>')+comparisonTable+(!isSupervisor&&selected?'<h4>Detalle de: '+esc(selected[1].name||selected[1].nombre||selected[0])+'</h4>'+progressCard('Lote actual',active,selected[1],selected[0],false)+progressCard('Lote siguiente',next,selected[1],selected[0],true):'');
 }
 async function retirarLoteCompletado(){
  if(!isAdmin())return;
