@@ -1654,7 +1654,7 @@ function renderPatinadorChecklist(){
  if(!total){wrap.innerHTML='<p class="muted">Todavía no hay referencias cargadas para '+modelo+' en tus puestos. El mesanín o administrador debe seleccionar '+modelo+' y subir su Excel.</p>';return;}
  const rows=assigned.map(x=>{
   const qty=unidadesObjetivoEstandar(x),del=Number(x.entregado)||0,rest=Math.max(0,qty-del),complete=qty>0&&rest===0;
-  const escapeEntrega=v=>String(v??'').replace(/[&<>\"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[ch]));
+  const escapeEntrega=v=>String(v??'').replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch])).replace(/'/g,'&#39;');
   const entregasHtml=eventosEntregaTarea(x).map(e=>'<br><small>+'+Math.max(0,Number(e.cantidad)||0)+' · '+escapeEntrega(e.fechaHora||'Fecha no registrada')+(e.patinador?' · '+escapeEntrega(e.patinador):'')+'</small>').join('');
   const registro=complete?'<span class="pill">✓ Lote agotado</span>':'<input aria-label="Unidades entregadas ahora" id="stdQtyRow'+getTasks().indexOf(x)+'" type="number" min="1" '+(rest>0?'max="'+rest+'"':'')+' value="1" style="width:90px;margin:2px 0"><button type="button" class="small" onclick="registrarEntregaEstandar(\''+x.id+'\','+getTasks().indexOf(x)+')">✓ Registrar unidades</button>';
   const corregir=del>0?'<button type="button" class="small secondary" onclick="corregirEntrega(\''+x.id+'\')">↩ Corregir saldo</button>':'<span class="muted">Sin entregas</span>';
