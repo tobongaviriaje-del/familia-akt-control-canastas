@@ -44,5 +44,6 @@
 <text x="256" y="363" text-anchor="middle" font-family="Arial,sans-serif" font-size="50" font-weight="900" font-style="italic" fill="#fff" stroke="#087cff" stroke-width="2">Familia</text>
 <text x="256" y="416" text-anchor="middle" font-family="Arial,sans-serif" font-size="69" font-weight="900" font-style="italic" fill="url(#steel)" stroke="#086cff" stroke-width="2">AKT</text>
 <path d="M84 432h344" stroke="#08baff" stroke-width="5"/>
-<text x="256" y="459" text-anchor="middle" font-family="Arial,sans-serif" font-size="19" font-weight="800" letter-spacing="2" fill="#fff">CONTROL DE CANASTAS</text>
+<text x="256" y="454" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="800" letter-spacing="1.1" fill="#fff">NKD · JUNTOS HACEMOS LA DIFERENCIA</text>
+<text x="256" y="480" text-anchor="middle" font-family="Arial,sans-serif" font-size="13" font-weight="800" letter-spacing="2" fill="#8edfff">CONTROL DE CANASTAS</text>
 </svg>
