@@ -24,6 +24,7 @@ let child;
 let output = '';
 
 function fixture() {
+  const today = new Date().toISOString();
   const event = { patinador: 'Ana', cantidad: 50, fechaHora: '26/11/2026 08:00', metodo: 'manual', numeroOperacion: 'KK711', turno: 'Día' };
   const task = {
     id: 'task-1', standardNKD: true, standardMoto: 'NKD',
