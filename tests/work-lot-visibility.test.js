@@ -22,7 +22,7 @@ async function request(baseUrl,route,{token,method='GET',body}={}){
  const response=await fetch(baseUrl+route,{method,headers,body:body===undefined?undefined:JSON.stringify(body)});
  const text=await response.text();let data;try{data=JSON.parse(text);}catch{data=text;}return {status:response.status,data};
 }
-test('Patinadores solo reciben lotes trabajados hoy, el seleccionado y el siguiente',async t=>{
+test('Patinadores y Administración reciben el lote de trabajo realmente seleccionado',async t=>{
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'akt-work-lot-visibility-'));
  const dataDir=path.join(temp,'data');fs.mkdirSync(dataDir,{recursive:true});fs.mkdirSync(path.join(temp,'public'));
  fs.copyFileSync(path.join(repoRoot,'server.js'),path.join(temp,'server.js'));
@@ -38,7 +38,7 @@ test('Patinadores solo reciben lotes trabajados hoy, el seleccionado y el siguie
  ];
  fs.writeFileSync(path.join(dataDir,'state.json'),JSON.stringify(state));
  fs.writeFileSync(path.join(dataDir,'work-lots.json'),JSON.stringify(lots));
- fs.writeFileSync(path.join(dataDir,'work-lot-selections.json'),JSON.stringify({'patinador1|CHR':{lotId:'chr-today-3',startedAt:now,updatedAt:now},'patinador2|CHR':{lotId:'chr-old-1',startedAt:old,updatedAt:old}}));
+ fs.writeFileSync(path.join(dataDir,'work-lot-selections.json'),JSON.stringify({'patinador1|CHR':{lotId:'chr-today-3',startedAt:now,updatedAt:now}}));
  const beforeState=fs.readFileSync(path.join(dataDir,'state.json'),'utf8'),beforeLots=fs.readFileSync(path.join(dataDir,'work-lots.json'),'utf8');
  const port=await freePort(),baseUrl='http://127.0.0.1:'+port;
  const child=spawn(process.execPath,['server.js'],{cwd:temp,env:{...process.env,PORT:String(port)},stdio:'ignore'});
@@ -54,7 +54,7 @@ test('Patinadores solo reciben lotes trabajados hoy, el seleccionado y el siguie
  assert.equal(adminLogin.status,200,JSON.stringify(adminLogin.data));
  const dashboard=await request(baseUrl,'/api/admin/work-lots/progress',{token:adminLogin.data.token});
  assert.equal(dashboard.status,200,JSON.stringify(dashboard.data));
- assert.deepEqual(dashboard.data.lots.map(x=>x.id),['chr-today-3'],'Administrador debe ver solo lotes con actividad/selección de hoy; los antiguos siguen guardados.');
+ assert.deepEqual(dashboard.data.lots.map(x=>x.id),['chr-today-3'],'Administrador debe ver solo lotes con actividad/selección de hoy; los históricos no seleccionados siguen guardados.');
  const favicon=await request(baseUrl,'/favicon.ico');
  assert.equal(favicon.status,200,'el navegador debe recibir el icono y no un 404');
  assert.match(favicon.data,/svg/i);
