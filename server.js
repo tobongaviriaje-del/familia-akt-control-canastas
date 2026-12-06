@@ -538,7 +538,7 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
     return [];
    }
    return source.filter(task=>{
-    const ean=String(task&&task.ean||'').trim().toUpperCase().replace(/\\s+/g,''),position=workLotPosition(task&&task.puesto);
+    const ean=String(task&&task.ean||'').trim().toUpperCase().replace(/\s+/g,''),position=workLotPosition(task&&task.puesto);
     return !!(ean&&position&&activeRefs.has(ean+'|'+position));
    });
   };
