@@ -55,7 +55,7 @@ test('Patinadores y Administración reciben el lote de trabajo realmente selecci
  assert.equal(adminLogin.status,200,JSON.stringify(adminLogin.data));
  const dashboard=await request(baseUrl,'/api/admin/work-lots/progress',{token:adminLogin.data.token});
  assert.equal(dashboard.status,200,JSON.stringify(dashboard.data));
- assert.deepEqual(dashboard.data.lots.map(x=>x.id),['chr-today-3'],'Administrador debe ver solo lotes con actividad/selección de hoy; los históricos no seleccionados siguen guardados.');
+ assert.deepEqual(dashboard.data.lots.map(x=>x.id),['chr-old-1','chr-today-3'],'Admin debe ver el lote seleccionado hoy y el lote parcial que continúa; debe ocultar selecciones antiguas sin entregas.');
  const favicon=await request(baseUrl,'/favicon.ico');
  assert.equal(favicon.status,200,'el navegador debe recibir el icono y no un 404');
  assert.match(favicon.data,/svg/i);
