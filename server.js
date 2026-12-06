@@ -183,6 +183,14 @@ function workLotBogotaDateOffset(dateString,offset){
  return get('year')+'-'+get('month')+'-'+get('day');
 }
 function workLotIsCompleted(row){const tasks=Array.isArray(row&&row.tasks)?row.tasks:[];return tasks.length>0&&tasks.every(task=>workLotTarget(task)>0&&workLotNumber(task.entregado)>=workLotTarget(task));}
+function workLotHasDeliveryActivity(tasks){
+ return (Array.isArray(tasks)?tasks:[]).some(task=>{
+  if(!task||typeof task!=='object')return false;
+  if(workLotNumber(task.entregado)>0||workLotNumber(task.canastasEntregadas)>0)return true;
+  const movements=[...(Array.isArray(task.entregas)?task.entregas:[]),...(task.entrega&&typeof task.entrega==='object'?[task.entrega]:[]),...(Array.isArray(task.confirmacionesCanastas)?task.confirmacionesCanastas:[])];
+  return movements.some(event=>event&&typeof event==='object'&&Math.max(0,workLotNumber(event.cantidad??event.unidades??event.canastas))>0);
+ });
+}
 function workLotRecentlyCompleted(row,now=new Date()){
  if(!workLotIsCompleted(row))return false;
  // updatedAt cambia con cualquier edición y no demuestra cuándo se completó un lote legado.
@@ -517,6 +525,23 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
    const position=workLotPosition(task.puesto);
    if(ean&&position){if(!activeRefsByModel.has(model))activeRefsByModel.set(model,new Set());activeRefsByModel.get(model).add(ean+'|'+position);}
   }
+  const today=workLotBogotaDate(new Date().toISOString());
+  const currentTasksForRow=(row,model)=>{
+   const source=Array.isArray(row&&row.tasks)?row.tasks:[];
+   const activeCodes=activeCodesByModel.get(model)||new Set(),activeRefs=activeRefsByModel.get(model)||new Set();
+   const rowCode=String(row&&row.codigoLoteOperacion||'').trim().toUpperCase();
+   if(activeCodes.size){
+    const rowTaskCodes=new Set(source.map(task=>String(task&&(task.codigoLoteOperacion||task.loteCodigo||task.codigoLote)||'').trim().toUpperCase()).filter(Boolean));
+    const matchingCodes=new Set([...rowTaskCodes].filter(code=>activeCodes.has(code)));
+    if(rowCode&&activeCodes.has(rowCode))return source.filter(task=>{const code=String(task&&(task.codigoLoteOperacion||task.loteCodigo||task.codigoLote)||'').trim().toUpperCase();return !code||activeCodes.has(code);});
+    if(matchingCodes.size)return source.filter(task=>matchingCodes.has(String(task&&(task.codigoLoteOperacion||task.loteCodigo||task.codigoLote)||'').trim().toUpperCase()));
+    return [];
+   }
+   return source.filter(task=>{
+    const ean=String(task&&task.ean||'').trim().toUpperCase().replace(/\s+/g,''),position=workLotPosition(task&&task.puesto);
+    return !!(ean&&position&&activeRefs.has(ean+'|'+position));
+   });
+  };
   for(const [selectionKey,selection] of Object.entries(selections)){
    if(!selection||!selection.lotId)continue;
    const split=selectionKey.lastIndexOf('|');
@@ -526,48 +551,40 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
    const username=Object.keys(users).find(key=>workLotNorm(key)===actorKey),patinador=username&&users[username];
    if(!patinador||patinador.role!=='Patinador')continue;
    const row=savedLots.find(candidate=>candidate&&workLotModel(candidate.model)===model&&String(candidate.id)===String(selection.lotId));
-   const activeCodes=activeCodesByModel.get(model)||new Set(),activeRefs=activeRefsByModel.get(model)||new Set();
    if(!row||!Array.isArray(row.tasks)||!row.tasks.length)continue;
-   const rowCode=String(row.codigoLoteOperacion||'').trim().toUpperCase();
-   const rowTaskCodes=new Set(row.tasks.map(task=>String(task&&(task.codigoLoteOperacion||task.loteCodigo||task.codigoLote)||'').trim().toUpperCase()).filter(Boolean));
-   let currentTasks=[];
-   if(activeCodes.size){
-    const matchingCodes=new Set([...rowTaskCodes].filter(code=>activeCodes.has(code)));
-    if(rowCode&&activeCodes.has(rowCode))currentTasks=row.tasks.filter(task=>{const code=String(task&&(task.codigoLoteOperacion||task.loteCodigo||task.codigoLote)||'').trim().toUpperCase();return !code||activeCodes.has(code);});
-    else if(matchingCodes.size)currentTasks=row.tasks.filter(task=>matchingCodes.has(String(task&&(task.codigoLoteOperacion||task.loteCodigo||task.codigoLote)||'').trim().toUpperCase()));
-    else continue;
-   }else{
-    currentTasks=row.tasks.filter(task=>{
-     const ean=String(task&&task.ean||'').trim().toUpperCase().replace(/\s+/g,''),position=workLotPosition(task&&task.puesto);
-     return !!(ean&&position&&activeRefs.has(ean+'|'+position));
-    });
-   }
+   const currentTasks=currentTasksForRow(row,model);
    if(!currentTasks.length)continue;
    const pending=currentTasks.reduce((sum,task)=>sum+Math.max(0,workLotTarget(task)-workLotNumber(task&&task.entregado)),0);
-   // GET solo recuerda la pantalla abierta: no inicia un lote.
-   // Solo una selección explícita o un guardado de trabajo marca el inicio.
-   if(!selection.startedAt)continue;
    if(pending<=0)continue;
+   const startedToday=!!selection.startedAt&&workLotBogotaDate(selection.startedAt)===today;
+   // Un GET puede crear o actualizar la instantánea del lote, pero no lo inicia.
+   // Solo la selección explícita de hoy o una entrega parcial demuestran trabajo vigente.
+   if(!startedToday&&!workLotHasDeliveryActivity(currentTasks))continue;
    const lotId=String(row.id);
-   if(!activeByLot.has(lotId))activeByLot.set(lotId,{row,model,patinadores:new Set(),startedAt:selection.startedAt||selection.updatedAt||null});
+   if(!activeByLot.has(lotId))activeByLot.set(lotId,{row,model,patinadores:new Set(),startedAt:selection.startedAt||selection.updatedAt||null,currentTasks});
    const entry=activeByLot.get(lotId);
    entry.patinadores.add(String(patinador.name||username));
    if(selection.startedAt&&(!entry.startedAt||String(selection.startedAt)<String(entry.startedAt)))entry.startedAt=selection.startedAt;
   }
+  // Recuperar lotes con entregas parciales aunque el patinador haya cambiado de selección.
+  // Así se conserva la continuidad entre jornadas sin mostrar selecciones viejas sin actividad.
+  for(const row of savedLots){
+   if(!row||!row.id||activeByLot.has(String(row.id)))continue;
+   const model=workLotModel(row.model);
+   if(!activeModels.has(model))continue;
+   const currentTasks=currentTasksForRow(row,model);
+   if(!currentTasks.length)continue;
+   const pending=currentTasks.reduce((sum,task)=>sum+Math.max(0,workLotTarget(task)-workLotNumber(task&&task.entregado)),0);
+   if(pending<=0||!workLotHasDeliveryActivity(currentTasks))continue;
+   const patinadores=new Set(Object.entries(users).filter(([username,user])=>user&&user.role==='Patinador'&&currentTasks.some(task=>workLotUserCanTask(user,username,task))).map(([username,user])=>String(user.name||user.nombre||username)));
+   activeByLot.set(String(row.id),{row,model,patinadores,startedAt:row.updatedAt||row.createdAt||null,currentTasks});
+  }
   // Los lotes completados se conservan en el historial, pero no vuelven a los tableros de producción.
-   const lots=[...activeByLot.values()].map(({row,model,patinadores,startedAt,completed})=>{
-    const activeCodes=activeCodesByModel.get(model)||new Set(),activeRefs=activeRefsByModel.get(model)||new Set();
-    const rowCode=String(row.codigoLoteOperacion||'').trim().toUpperCase();
-    const sourceTasks=Array.isArray(row.tasks)?row.tasks:[];
-    const tasks=(completed?sourceTasks:sourceTasks.filter(task=>{
-     const code=String(task&&(task.codigoLoteOperacion||task.loteCodigo||task.codigoLote)||'').trim().toUpperCase();
-     if(activeCodes.size)return rowCode&&activeCodes.has(rowCode)?(!code||activeCodes.has(code)):activeCodes.has(code);
-     const ean=String(task&&task.ean||'').trim().toUpperCase().replace(/\s+/g,''),position=workLotPosition(task&&task.puesto);
-     return !!(ean&&position&&activeRefs.has(ean+'|'+position));
-    })).map(task=>({...task,standardNKD:true,standardMoto:model}));
+   const lots=[...activeByLot.values()].map(({row,model,patinadores,startedAt,currentTasks})=>{
+    const tasks=(Array.isArray(currentTasks)?currentTasks:currentTasksForRow(row,model)).map(task=>({...task,standardNKD:true,standardMoto:model}));
     const taskCodes=[...new Set(tasks.map(task=>String(task&&(task.codigoLoteOperacion||task.loteCodigo||task.codigoLote)||'').trim().toUpperCase()).filter(Boolean))];
     const code=String(row.codigoLoteOperacion||'').trim().toUpperCase()||(taskCodes.length===1?taskCodes[0]:'');
-    return {id:String(row.id),model,number:workLotNumber(row.number),codigoLoteOperacion:code,createdAt:row.createdAt||null,updatedAt:row.updatedAt||null,completedAt:row.completedAt||null,startedAt,active:!completed,completed:!!completed,activePatinadores:[...patinadores].sort((a,b)=>a.localeCompare(b,'es')),tasks};
+    return {id:String(row.id),model,number:workLotNumber(row.number),codigoLoteOperacion:code,createdAt:row.createdAt||null,updatedAt:row.updatedAt||null,completedAt:row.completedAt||null,startedAt,active:true,completed:false,activePatinadores:[...patinadores].sort((a,b)=>a.localeCompare(b,'es')),tasks};
    }).sort((a,b)=>a.model.localeCompare(b.model,'es')||a.number-b.number);
    if(viewer.role==='Supervisor'){
    const summaries=lots.map(lot=>{

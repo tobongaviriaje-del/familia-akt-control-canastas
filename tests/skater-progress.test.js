@@ -88,7 +88,7 @@ test('el comparativo consulta los lotes reales del servidor y no depende solo de
   assert.match(html, /Entrega por patinador/);
   assert.match(server, /if\(p==='\/api\/admin\/work-lots\/progress'&&req\.method==='GET'\)/);
   assert.match(server, /source:'patinador-selections\+work-lots',lots/);
-  assert.match(server, /if\(!selection\.startedAt\)continue/);
+  assert.match(server, /if\(!startedToday&&!workLotHasDeliveryActivity\(currentTasks\)\)continue/);
   assert.match(server, /rememberWorkLotSelection\(actor,model,selected,true\)/);
 });
 
@@ -220,4 +220,16 @@ test('la vista de Supervisor solo muestra patinador, modelo, lote y porcentaje d
   assert.match(html, /const isSupervisor=current\.role==='Supervisor'/);
   assert.ok(html.includes("isSupervisor?'':'<th>Refs.</th><th>Entregadas</th><th>Pendientes</th>'"));
   assert.match(html, /!isSupervisor&&selected\?/);
+});
+
+
+test('encabezado, acceso, favicon y PWA comparten la misma versión del emblema', () => {
+  const sw = fs.readFileSync(path.join(__dirname, '../public/sw.js'), 'utf8');
+  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '../public/manifest.json'), 'utf8'));
+  assert.ok(html.includes('class="headerLogo" src="/familia-akt-logo.svg?v=8"'));
+  assert.ok(html.includes('class="loginLogo" src="/familia-akt-logo.svg?v=8"'));
+  assert.ok(html.includes('rel="icon" href="/familia-akt-logo.svg?v=8"'));
+  assert.ok(sw.includes("CACHE='familia-akt-v71'"));
+  assert.ok(sw.includes('/familia-akt-logo.svg?v=8'));
+  assert.equal(manifest.icons[0].src, '/familia-akt-logo.svg?v=8');
 });
