@@ -577,7 +577,7 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
    if(!currentTasks.length)continue;
    const pending=currentTasks.reduce((sum,task)=>sum+Math.max(0,workLotTarget(task)-workLotNumber(task&&task.entregado)),0);
    if(pending<=0||!workLotHasDeliveryActivity(currentTasks))continue;
-   const patinadores=new Set(Object.entries(users).filter(([,user])=>user&&user.role==='Patinador'&&currentTasks.some(task=>workLotUserCanTask(user,'',task))).map(([username,user])=>String(user.name||user.nombre||username)));
+   const patinadores=new Set(Object.entries(users).filter(([,user])=>user&&user.role==='Patinador'&&currentTasks.some(task=>workLotUserCanTask(user,username,task))).map(([username,user])=>String(user.name||user.nombre||username)));
    activeByLot.set(String(row.id),{row,model,patinadores,startedAt:row.updatedAt||row.createdAt||null,currentTasks});
   }
   // Los lotes completados se conservan en el historial, pero no vuelven a los tableros de producción.
@@ -585,7 +585,7 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
     const tasks=(Array.isArray(currentTasks)?currentTasks:currentTasksForRow(row,model)).map(task=>({...task,standardNKD:true,standardMoto:model}));
     const taskCodes=[...new Set(tasks.map(task=>String(task&&(task.codigoLoteOperacion||task.loteCodigo||task.codigoLote)||'').trim().toUpperCase()).filter(Boolean))];
     const code=String(row.codigoLoteOperacion||'').trim().toUpperCase()||(taskCodes.length===1?taskCodes[0]:'');
-    return {id:String(row.id),model,number:workLotNumber(row.number),codigoLoteOperacion:code,createdAt:row.createdAt||null,updatedAt:row.updatedAt||null,completedAt:row.completedAt||null,startedAt,active:!completed,completed:!!completed,activePatinadores:[...patinadores].sort((a,b)=>a.localeCompare(b,'es')),tasks};
+    return {id:String(row.id),model,number:workLotNumber(row.number),codigoLoteOperacion:code,createdAt:row.createdAt||null,updatedAt:row.updatedAt||null,completedAt:row.completedAt||null,startedAt,active:true,completed:false,activePatinadores:[...patinadores].sort((a,b)=>a.localeCompare(b,'es')),tasks};
    }).sort((a,b)=>a.model.localeCompare(b.model,'es')||a.number-b.number);
    if(viewer.role==='Supervisor'){
    const summaries=lots.map(lot=>{
