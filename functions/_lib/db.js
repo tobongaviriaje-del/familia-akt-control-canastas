@@ -35,23 +35,6 @@ export async function ensureDatabase(env) {
     throw error;
   }
 }
-export async function ensureDatabase(env) {
-  if (!env || !env.DB) {
-    const e = new Error("Falta vincular la base de datos D1 con el nombre DB.");
-    e.status = 503;
-    throw e;
-  }
-  await env.DB.prepare(
-    "CREATE TABLE IF NOT EXISTS app_state (id INTEGER PRIMARY KEY CHECK (id = 1), state_json TEXT NOT NULL, updated_at TEXT NOT NULL)"
-  ).run();
-  await env.DB.prepare(
-    "CREATE TABLE IF NOT EXISTS app_sessions (token_hash TEXT PRIMARY KEY, username TEXT NOT NULL, expires_at INTEGER NOT NULL, created_at TEXT NOT NULL)"
-  ).run();
-  await env.DB.prepare(
-    "CREATE TABLE IF NOT EXISTS app_jornada_history (id INTEGER PRIMARY KEY AUTOINCREMENT, closed_at TEXT NOT NULL, metadata_json TEXT NOT NULL, tasks_json TEXT NOT NULL)"
-  ).run();
-}
-
 export async function readState(env) {
   await ensureDatabase(env);
   let row = await env.DB.prepare(
