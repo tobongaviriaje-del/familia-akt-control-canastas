@@ -233,7 +233,7 @@ test('encabezado, acceso, favicon y PWA comparten la misma versión del emblema'
   assert.ok(sw.includes('/familia-akt-logo.svg?v=9'));
   assert.equal(manifest.icons[0].src, '/familia-akt-logo.svg?v=9');
   const logo = fs.readFileSync(path.join(__dirname, '../public/familia-akt-logo.svg'), 'utf8');
-  assert.match(logo, /<svg[\\s\\S]*<\\/svg>/);
-  assert.match(logo, /bold side-profile motorcycle/);
-  assert.doesNotMatch(logo, /<image\\b|data:image\\//i);
+  assert.ok(logo.includes('<svg') && logo.includes('</svg>'));
+  assert.ok(logo.includes('bold side-profile motorcycle'));
+  assert.ok(!logo.includes('<image') && !logo.includes('data:image/'));
 });
