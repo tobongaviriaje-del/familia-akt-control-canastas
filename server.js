@@ -577,7 +577,7 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
    if(!currentTasks.length)continue;
    const pending=currentTasks.reduce((sum,task)=>sum+Math.max(0,workLotTarget(task)-workLotNumber(task&&task.entregado)),0);
    if(pending<=0||!workLotHasDeliveryActivity(currentTasks))continue;
-   const patinadores=new Set(Object.entries(users).filter(([,user])=>user&&user.role==='Patinador'&&currentTasks.some(task=>workLotUserCanTask(user,username,task))).map(([username,user])=>String(user.name||user.nombre||username)));
+   const patinadores=new Set(Object.entries(users).filter(([username,user])=>user&&user.role==='Patinador'&&currentTasks.some(task=>workLotUserCanTask(user,username,task))).map(([username,user])=>String(user.name||user.nombre||username)));
    activeByLot.set(String(row.id),{row,model,patinadores,startedAt:row.updatedAt||row.createdAt||null,currentTasks});
   }
   // Los lotes completados se conservan en el historial, pero no vuelven a los tableros de producción.
