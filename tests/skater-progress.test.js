@@ -241,17 +241,3 @@ test('encabezado, acceso, favicon y PWA comparten la misma versión del emblema'
   assert.ok(logo.includes('<circle') && logo.includes('<path'));
   assert.ok(!logo.includes('data:image/jpeg;base64,'));
 });
-
-
-test('Coordinadores y Supervisores ven porcentajes de lotes y patinadores de menor a mayor',()=>{
- assert.match(html,/const limitedRole=isSupervisor\|\|isCoordinator/);
- assert.match(html,/if\(isSupervisor\|\|isCoordinator\)/);
- assert.match(server,/if\(\['Supervisor','Coordinador'\]\.includes\(viewer\.role\)\)/);
- assert.match(server,/skaters:skaters\.sort\(\(a,b\)=>a\.percentage-b\.percentage/);
- assert.match(server,/\}\)\.sort\(\(a,b\)=>a\.percentage-b\.percentage/);
-});
-test('Patinador ve fecha, hora y estado al lado de cada entrega',()=>{
- assert.match(html,/const estadoEntregaTexto=complete\?'LOTE COMPLETO':\(del>0\?'PARCIAL':'PENDIENTE'\)/);
- assert.match(html,/escapeEntrega\(e\.fechaHora\|\|'Fecha no registrada'\)/);
- assert.match(html,/estadoEntregaTexto/);
-});

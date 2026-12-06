@@ -622,9 +622,8 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
 if(p==='/api/work-lots/overview'&&req.method==='GET'){
  const token=String(req.headers.authorization||'').startsWith('Bearer ')?String(req.headers.authorization).slice(7):'',session=sessions.get(token);
  if(!authorized(req)||!session)return sendJson(res,401,{ok:false,error:'Sesión vencida. Ingresa nuevamente.'});
- const state=readState(),viewer=state.users&&state.users[session.username],allowed=['Admin','Supervisor','Coordinador'];
- if(!viewer||!allowed.includes(viewer.role))return sendJson(res,403,{ok:false,error:'No tienes permiso para consultar el detalle de lotes.'});
- if(viewer.role==='Supervisor')return sendJson(res,403,{ok:false,error:'El perfil Supervisor solo puede consultar porcentajes de avance y entrega.'});
+ const state=readState(),viewer=state.users&&state.users[session.username];
+ if(!viewer||viewer.role!=='Admin')return sendJson(res,403,{ok:false,error:'Solo Administración puede consultar el detalle operativo de los lotes.'});
  const model=workLotModel(url.searchParams.get('model')),code=String(url.searchParams.get('code')||'').trim().toUpperCase();
  if(!model)return sendJson(res,400,{ok:false,error:'Selecciona un modelo válido.'});
  try{
@@ -1001,7 +1000,7 @@ if(p==='/api/admin/reference-photos/diagnostic'&&req.method==='GET'){
 
 if(p.startsWith('/api/reference-photos/')&&req.method==='GET'){
  const token=String(req.headers.authorization||'').startsWith('Bearer ')?String(req.headers.authorization).slice(7):'',photoSession=sessions.get(token),photoState=readStateSnapshot(),photoViewer=photoSession&&photoState.users&&photoState.users[photoSession.username];
- if(!authorized(req)||!photoSession||!photoViewer||!['Admin','Coordinador','Patinador'].includes(photoViewer.role))return sendJson(res,403,{ok:false,error:'Este perfil no tiene permiso para consultar las fotos de referencias.'});
+ if(!authorized(req)||!photoSession||!photoViewer||!['Admin','Patinador'].includes(photoViewer.role))return sendJson(res,403,{ok:false,error:'Este perfil no tiene permiso para consultar las fotos de referencias.'});
  const parts=p.split('/'),modelKey=parts[3],model=safePhotoModel(modelKey);if(!model)return sendJson(res,404,{ok:false,error:'Modelo no encontrado.'});
  const dir=path.join(DATA_DIR,'reference-photos',modelKey);
  if(parts[4]==='manifest'&&parts.length===5){fs.readFile(path.join(dir,'manifest.json'),(err,data)=>{if(err)return sendJson(res,404,{ok:false,error:'Aún no hay fotos cargadas para este modelo.'});res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, max-age=300'});res.end(data);});return;}
@@ -1108,18 +1107,18 @@ if(p==='/api/assistant/production-summary'&&req.method==='GET'){
    const total=op.tasks.reduce((n,task)=>n+Math.max(0,workLotTarget(task)),0);
    const delivered=op.tasks.reduce((n,task)=>n+Math.min(Math.max(0,workLotNumber(task.entregado)),Math.max(0,workLotTarget(task))),0);
    const percentage=total?Math.min(100,delivered/total*100):0;
-   return {model:op.model,lot:op.lot,percentage,...(role==='Supervisor'?{}:{references:op.tasks.length,totalUnits:total,deliveredUnits:delivered,pendingUnits:Math.max(0,total-delivered)})};
+   return {model:op.model,lot:op.lot,percentage,...(['Supervisor','Coordinador'].includes(role)?{}:{references:op.tasks.length,totalUnits:total,deliveredUnits:delivered,pendingUnits:Math.max(0,total-delivered)})};
   });
   const skaters=Object.entries(state.users||{}).filter(([,user])=>user&&user.role==='Patinador').flatMap(([username,user])=>rows.flatMap(op=>{
    const result=summarize(op,user,username);if(!result.references)return [];
-   return [{name:String(user.name||user.nombre||username),model:op.model,lot:op.lot,percentage:result.percentage,...(role==='Supervisor'?{}:{references:result.references,totalUnits:result.totalUnits,deliveredUnits:result.deliveredUnits,pendingUnits:result.pendingUnits})}];
+   return [{name:String(user.name||user.nombre||username),model:op.model,lot:op.lot,percentage:result.percentage,...(['Supervisor','Coordinador'].includes(role)?{}:{references:result.references,totalUnits:result.totalUnits,deliveredUnits:result.deliveredUnits,pendingUnits:result.pendingUnits})}];
   }));
   const totals=lotSummaries.reduce((acc,lot)=>{
-   if(role!=='Supervisor'){acc.references+=lot.references;acc.totalUnits+=lot.totalUnits;acc.deliveredUnits+=lot.deliveredUnits;acc.pendingUnits+=lot.pendingUnits;}
+   if(!['Supervisor','Coordinador'].includes(role)){acc.references+=lot.references;acc.totalUnits+=lot.totalUnits;acc.deliveredUnits+=lot.deliveredUnits;acc.pendingUnits+=lot.pendingUnits;}
    return acc;
   },{references:0,totalUnits:0,deliveredUnits:0,pendingUnits:0});
-  if(role!=='Supervisor')totals.percentage=totals.totalUnits?Math.min(100,totals.deliveredUnits/totals.totalUnits*100):0;
-  return sendAssistantResponse(res,{ok:true,soloLectura:true,role,source:'work-lots',...(role==='Supervisor'?{}:{summary:totals}),lots:lotSummaries,skaters},question);
+  if(!['Supervisor','Coordinador'].includes(role))totals.percentage=totals.totalUnits?Math.min(100,totals.deliveredUnits/totals.totalUnits*100):0;
+  return sendAssistantResponse(res,{ok:true,soloLectura:true,role,source:'work-lots',...(['Supervisor','Coordinador'].includes(role)?{}:{summary:totals}),lots:lotSummaries,skaters},question);
  }catch(e){console.error('Error consultando resumen para AKT INTELIGENTE:',e);return sendJson(res,503,{ok:false,error:'No se pudieron consultar los indicadores de producción. No se modificó ningún dato.'});}
 }
 
@@ -1136,18 +1135,7 @@ if(p==='/api/state'&&req.method==='GET'){
   return sendJson(res,200,{users:{},tasks:[],lpnCatalog:[],queuedStandardBatches:[],freeDeliveries:[],estibasRecibidas:[],tareasArchivadas:[]});
  }
  if(viewer.role==='Coordinador'){
-  // Lista permitida explícita: solo datos necesarios para operar producción.
-  // No devolver el resto de safe por defecto: puede contener configuración,
-  // permisos, auditoría u otros datos administrativos agregados en el futuro.
-  const operationalState={
-   users:Object.fromEntries(Object.entries(safe.users||{}).filter(([,user])=>user&&user.role==='Patinador').map(([key,user])=>[key,{name:user.name||key,role:'Patinador',puestos:Array.isArray(user.puestos)?user.puestos:[],areas:Array.isArray(user.areas)?user.areas:[],turno:user.turno||'Todos'}])),
-   tasks:Array.isArray(safe.tasks)?safe.tasks:[],
-   lpnCatalog:Array.isArray(safe.lpnCatalog)?safe.lpnCatalog:[],
-   queuedStandardBatches:Array.isArray(safe.queuedStandardBatches)?safe.queuedStandardBatches:[],
-   freeDeliveries:Array.isArray(safe.freeDeliveries)?safe.freeDeliveries:[],
-   estibasRecibidas:Array.isArray(safe.estibasRecibidas)?safe.estibasRecibidas:[]
-  };
-  return sendJson(res,200,operationalState);
+  return sendJson(res,200,{users:{},tasks:[],lpnCatalog:[],queuedStandardBatches:[],freeDeliveries:[],estibasRecibidas:[]});
  }
  return sendJson(res,200,safe);
 }
@@ -1243,7 +1231,7 @@ const token=String(req.headers.authorization||'').startsWith('Bearer ')?String(r
 if(!authorized(req)||!session||!actor)return sendJson(res,401,{ok:false,error:'Sesión vencida. Ingresa nuevamente.'});
 let body='';req.on('data',c=>body+=c);req.on('end',()=>{try{
 const incoming=JSON.parse(body||'{}'),current=readState(),isAdmin=actor.role==='Admin';
-if(!['Admin','Coordinador'].includes(actor.role))return sendJson(res,403,{ok:false,error:'Este perfil no tiene permiso para modificar el estado general de producción.'});
+if(actor.role!=='Admin')return sendJson(res,403,{ok:false,error:'Este perfil es de solo consulta y no puede modificar producción.'});
 if(actor.role==='Coordinador'){
  if(!Array.isArray(incoming.tasks)||incoming.tasks.length!==current.tasks.length)return sendJson(res,403,{ok:false,error:'Coordinación solo puede operar sobre las tareas de producción existentes; no puede crear ni eliminar referencias.'});
  if(Object.prototype.hasOwnProperty.call(incoming,'freeDeliveries')&&stableWorkString(incoming.freeDeliveries)!==stableWorkString(current.freeDeliveries||[]))return sendJson(res,403,{ok:false,error:'El registro de entregas sin estándar está reservado al Administrador. No se guardó ningún cambio.'});

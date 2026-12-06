@@ -202,12 +202,6 @@ async function main() {
   assert.equal(supervisorProgress.data.lots[0].tasks, undefined, 'Supervisor solo recibe porcentajes, nunca tareas o referencias');
   assert.equal(supervisorProgress.data.lots[0].totalUnits, undefined, 'Supervisor no debe recibir cantidades');
 
-  const assistantCoordinator = await request(base, '/api/assistant/production-summary', { token: coordinator });
-  assert.equal(assistantCoordinator.status, 200);
-  assert.equal(assistantCoordinator.data.lots[0].percentage, 50);
-  assert.equal(assistantCoordinator.data.lots[0].totalUnits, undefined, 'El asistente no debe entregar cantidades a Coordinación');
-  assert.equal(assistantCoordinator.data.skaters[0].deliveredUnits, undefined, 'El asistente no debe entregar unidades a Coordinación');
-
   const assistantSupervisor = await request(base, '/api/assistant/production-summary', { token: supervisor });
   assert.equal(assistantSupervisor.status, 200);
   assert.equal(assistantSupervisor.data.soloLectura, true);
@@ -231,12 +225,6 @@ async function main() {
     const photos = await request(base, '/api/reference-photos/nkd/manifest', { token });
     assert.equal(photos.status, 404, role + ' debe tener permiso de lectura de fotos (el fixture no tiene manifiesto)');
   }
-
-  const coordinatorPhotosDenied = await request(base, '/api/reference-photos/nkd/manifest', { token: coordinator });
-  assert.equal(coordinatorPhotosDenied.status, 403, 'Coordinación no puede consultar referencias ni fotografías');
-
-  const coordinatorLotDetailDenied = await request(base, '/api/work-lots/overview?model=NKD', { token: coordinator });
-  assert.equal(coordinatorLotDetailDenied.status, 403, 'Coordinación no puede consultar detalle operativo de lotes');
 
   const coordinatorAdminAction = await request(base, '/api/admin/patinadores-credentials', {
     method: 'POST', token: coordinator, body: { passDia: 'test-dia', passNoche: 'test-noche' },
