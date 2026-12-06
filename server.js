@@ -586,7 +586,7 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
     const code=String(row.codigoLoteOperacion||'').trim().toUpperCase()||(taskCodes.length===1?taskCodes[0]:'');
     return {id:String(row.id),model,number:workLotNumber(row.number),codigoLoteOperacion:code,createdAt:row.createdAt||null,updatedAt:row.updatedAt||null,completedAt:row.completedAt||null,startedAt,active:true,completed:false,activePatinadores:[...patinadores].sort((a,b)=>a.localeCompare(b,'es')),tasks};
    }).sort((a,b)=>a.model.localeCompare(b.model,'es')||a.number-b.number);
-   if(viewer.role==='Supervisor'){
+   if(['Supervisor','Coordinador'].includes(viewer.role)){
    const summaries=lots.map(lot=>{
     const tasks=Array.isArray(lot.tasks)?lot.tasks:[];
     const total=tasks.reduce((sum,task)=>sum+Math.max(0,workLotTarget(task)),0);
@@ -612,8 +612,8 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
      }
      return {name:String(user.name||user.nombre||username),percentage:assignedTotal?Math.min(100,ownDelivered/assignedTotal*100):0};
     }).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name,'es'));
-    return {model:lot.model,number:lot.number,code:lot.codigoLoteOperacion||'',percentage:total?Math.min(100,delivered/total*100):0,skaters};
-   });
+    return {model:lot.model,number:lot.number,code:lot.codigoLoteOperacion||'',percentage:total?Math.min(100,delivered/total*100):0,skaters:skaters.sort((a,b)=>a.percentage-b.percentage||a.name.localeCompare(b.name,'es'))};
+   }).sort((a,b)=>a.percentage-b.percentage||a.model.localeCompare(b.model,'es')||a.code.localeCompare(b.code,'es'));
    return sendJson(res,200,{ok:true,soloLectura:true,source:'aggregated-supervisor-dashboard',lots:summaries});
   }
   return sendJson(res,200,{ok:true,soloLectura:true,source:'patinador-selections+work-lots',lots});
