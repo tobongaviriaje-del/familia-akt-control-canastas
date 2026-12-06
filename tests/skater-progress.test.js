@@ -226,12 +226,12 @@ test('la vista de Supervisor solo muestra patinador, modelo, lote y porcentaje d
 test('encabezado, acceso, favicon y PWA comparten la misma versión del emblema', () => {
   const sw = fs.readFileSync(path.join(__dirname, '../public/sw.js'), 'utf8');
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '../public/manifest.json'), 'utf8'));
-  assert.ok(html.includes('class="headerLogo" src="/familia-akt-logo.svg?v=10"'));
-  assert.ok(html.includes('class="loginLogo" src="/familia-akt-logo.svg?v=10"'));
-  assert.ok(html.includes('rel="icon" href="/familia-akt-logo.svg?v=10"'));
-  assert.ok(sw.includes("CACHE='familia-akt-v73'"));
-  assert.ok(sw.includes('/familia-akt-logo.svg?v=10'));
-  assert.equal(manifest.icons[0].src, '/familia-akt-logo.svg?v=10');
+  assert.ok(html.includes('class="headerLogo" src="/familia-akt-logo.svg?v=19"'));
+  assert.ok(html.includes('class="loginLogo" src="/familia-akt-logo.svg?v=19"'));
+  assert.ok(html.includes('rel="icon" href="/familia-akt-logo.svg?v=19"'));
+  assert.ok(sw.includes("CACHE='familia-akt-v86'"));
+  assert.ok(sw.includes('/familia-akt-logo.svg?v=19'));
+  assert.equal(manifest.icons[0].src, '/familia-akt-logo.svg?v=19');
   const logo = fs.readFileSync(path.join(__dirname, '../public/familia-akt-logo.svg'), 'utf8');
   assert.ok(logo.includes('<svg') && logo.includes('</svg>'));
   assert.ok(logo.includes('Emblema original de Familia AKT'));
