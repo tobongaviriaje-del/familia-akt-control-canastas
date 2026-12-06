@@ -94,10 +94,11 @@ test('el endpoint de avance entrega solo el lote vigente por modelo y no altera 
  ];
  fs.writeFileSync(path.join(dataDir,'state.json'),JSON.stringify(state));
  fs.writeFileSync(path.join(dataDir,'work-lots.json'),JSON.stringify(workLots));
+ const today=new Date().toISOString();
  fs.writeFileSync(path.join(dataDir,'work-lot-selections.json'),JSON.stringify({
-  'patinadornkd|NKD':{lotId:'nkd-current',updatedAt:'2026-11-24T08:00:00.000Z',startedAt:'2026-11-24T08:00:00.000Z'},
-  'patinadorchr|CHR':{lotId:'chr-current',updatedAt:'2026-11-24T08:05:00.000Z',startedAt:'2026-11-24T08:05:00.000Z'},
-  'patinadorcr4|CR4 125':{lotId:'active-CR4 125',updatedAt:'2026-11-24T08:10:00.000Z',startedAt:'2026-11-24T08:10:00.000Z'},
+  'patinadornkd|NKD':{lotId:'nkd-current',updatedAt:today,startedAt:today},
+  'patinadorchr|CHR':{lotId:'chr-current',updatedAt:today,startedAt:today},
+  'patinadorcr4|CR4 125':{lotId:'active-CR4 125',updatedAt:today,startedAt:today},
   'juanesteban|NKD':{lotId:'prepared-nkd',updatedAt:'2026-11-24T08:11:00.000Z',startedAt:null},
   'juanesteban|CHR':{lotId:'completed-chr',updatedAt:'2026-11-24T08:12:00.000Z',startedAt:'2026-11-24T08:12:00.000Z'},
   'juanesteban|XRS-180':{lotId:'stale-xrs',updatedAt:'2026-11-24T08:13:00.000Z',startedAt:null}

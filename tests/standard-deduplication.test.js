@@ -10,7 +10,8 @@ assert.ok(start>=0&&end>start,'debe existir la función de deduplicación');
 const source=html.slice(start,end);
 const context={
  modeloDeTareaEstandar:x=>x.standardMoto||(x.standardNKD?'NKD':''),
- normalizarPuestoEstandar:x=>String(x||'').trim()
+ normalizarPuestoEstandar:x=>String(x||'').trim(),
+ tareaConZonaCorregida:x=>x
 };
 vm.runInNewContext(source+';this.dedupe=tareasSinDuplicadosEstandar;',context);
 test('conserva referencias distintas sin EAN en el mismo puesto',()=>{
