@@ -221,3 +221,15 @@ test('la vista de Supervisor solo muestra patinador, modelo, lote y porcentaje d
   assert.ok(html.includes("isSupervisor?'':'<th>Refs.</th><th>Entregadas</th><th>Pendientes</th>'"));
   assert.match(html, /!isSupervisor&&selected\?/);
 });
+
+
+test('encabezado, acceso, favicon y PWA comparten la misma versión del emblema', () => {
+  const sw = fs.readFileSync(path.join(__dirname, '../public/sw.js'), 'utf8');
+  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '../public/manifest.json'), 'utf8'));
+  assert.match(html, /headerLogo" src="\\/familia-akt-logo\\.svg\\?v=8"/);
+  assert.match(html, /loginLogo" src="\\/familia-akt-logo\\.svg\\?v=8"/);
+  assert.match(html, /rel="icon" href="\\/familia-akt-logo\\.svg\\?v=8"/);
+  assert.match(sw, /CACHE='familia-akt-v71'/);
+  assert.match(sw, /familia-akt-logo\\.svg\\?v=8/);
+  assert.equal(manifest.icons[0].src, '/familia-akt-logo.svg?v=8');
+});
