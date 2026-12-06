@@ -226,11 +226,11 @@ test('la vista de Supervisor solo muestra patinador, modelo, lote y porcentaje d
 test('encabezado, acceso y recursos de la PWA apuntan a los emblemas publicados', () => {
   const sw = fs.readFileSync(path.join(__dirname, '../public/sw.js'), 'utf8');
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '../public/manifest.json'), 'utf8'));
-  assert.ok(html.includes('class="headerLogo" src="/familia-akt-logo.svg?v=11"'));
-  assert.ok(html.includes('class="loginLogo" src="/familia-akt-logo.svg?v=11"'));
+  assert.ok(html.includes('class="headerLogo" src="/familia-akt-logo.svg?v=12"'));
+  assert.ok(html.includes('class="loginLogo" src="/familia-akt-logo.svg?v=12"'));
   assert.ok(html.includes('rel="icon" href="/icon.svg?v=6"'));
-  assert.ok(sw.includes("CACHE='familia-akt-v75'"));
-  assert.ok(sw.includes('/familia-akt-logo.svg?v=11'));
+  assert.ok(sw.includes("CACHE='familia-akt-v76'"));
+  assert.ok(sw.includes('/familia-akt-logo.svg?v=12'));
   assert.ok(sw.includes('/icon.svg?v=6'));
   assert.equal(manifest.icons[0].src, '/familia-akt-logo.svg?v=12');
   const logo = fs.readFileSync(path.join(__dirname, '../public/familia-akt-logo.svg'), 'utf8');
