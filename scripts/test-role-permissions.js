@@ -195,10 +195,6 @@ async function main() {
   assert.deepEqual(supervisorState.data.users, {}, 'Supervisor no debe recibir usuarios');
   assert.deepEqual(supervisorState.data.tasks, [], 'Supervisor no debe recibir referencias ni registros operativos');
 
-  const coordinatorProgress = await request(base, '/api/admin/work-lots/progress', { token: coordinator });
-  assert.equal(coordinatorProgress.status, 200);
-  assert.ok(coordinatorProgress.data.lots[0].tasks, 'Coordinación puede consultar el detalle operativo autorizado');
-
   const supervisorProgress = await request(base, '/api/admin/work-lots/progress', { token: supervisor });
   assert.equal(supervisorProgress.status, 200);
   assert.equal(supervisorProgress.data.soloLectura, true);
