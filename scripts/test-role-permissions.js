@@ -275,8 +275,8 @@ async function main() {
   assert.ok(nkdSummary && chrSummary, 'Deben aparecer NKD y CHR');
   assert.equal(nkdSummary.percentage, 35, 'NKD debe sumar dos tareas: 70/200');
   assert.equal(chrSummary.percentage, 125 / 300 * 100, 'CHR debe sumar dos tareas: 125/300');
-  assert.deepEqual(nkdSummary.skaters.map(x => [x.name, x.percentage]), [['Ana', 50], ['Beto', 20]]);
-  assert.deepEqual(chrSummary.skaters.map(x => [x.name, x.percentage]), [['Ana', 50], ['Beto', 25]]);
+  assert.deepEqual(nkdSummary.skaters.map(x => [x.name, x.percentage]), [['Beto', 20], ['Ana', 50]], 'NKD ordenado de menor a mayor');
+  assert.deepEqual(chrSummary.skaters.map(x => [x.name, x.percentage]), [['Beto', 25], ['Ana', 50]], 'CHR ordenado de menor a mayor');
   for (const lot of multiSupervisor.data.lots) {
     assert.equal(lot.totalUnits, undefined, 'Supervisor no recibe cantidades');
     assert.equal(lot.tasks, undefined, 'Supervisor no recibe referencias ni tareas');
