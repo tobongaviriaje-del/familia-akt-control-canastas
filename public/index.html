@@ -31,6 +31,16 @@
 #appView.cc-supervisor-view .akt-role-pct{font-size:17px;font-weight:800;font-variant-numeric:tabular-nums;color:#10233f;white-space:nowrap}
 #appView.cc-supervisor-view .akt-lot-empty{padding:22px;text-align:center;border:1px dashed #b8c9dc;border-radius:18px;background:#fff;color:#64748b}
 @media(max-width:520px){#appView.cc-supervisor-view>.topbar{padding:15px;margin:12px 0}#appView.cc-supervisor-view .akt-supervisor-intro{padding:18px}#appView.cc-supervisor-view .akt-supervisor-stats{gap:7px}#appView.cc-supervisor-view .akt-supervisor-stat{padding:11px 9px;border-radius:13px}#appView.cc-supervisor-view .akt-supervisor-stat span{font-size:10px}#appView.cc-supervisor-view .akt-active-lot{padding:15px;border-radius:16px}#appView.cc-supervisor-view .akt-role-row{font-size:14px}}
+
+/* Recuperar la presentación original aprobada del logo Familia AKT */
+.loginBrandBlock{display:flex;flex-direction:row;align-items:center;text-align:left;gap:16px;padding:18px}
+.loginLogo{display:block;width:92px;height:92px;max-height:92px;object-fit:contain;margin:0;flex:0 0 92px}
+.headerLogo{width:58px;height:58px}
+@media(max-width:480px){
+  .loginBrandBlock{flex-direction:row;align-items:center;text-align:left;padding:12px;gap:12px}
+  .loginLogo{width:76px;height:76px;max-height:76px;flex:0 0 76px}
+  .headerLogo{width:46px;height:46px}
+}
 </style></head><body><header><div class="topbar"><div class="brandLine"><img class="headerLogo" src="/familia-akt-logo.svg?v=11" alt="Logo Familia AKT"><div><h1>FAMILIA AKT</h1><div>Control de canastas · Ensamble y logística</div></div></div><div><button id="installAppBtn" class="small" onclick="instalarFamiliaAKT()">Instalar app</button><button id="logout" class="small secondary hidden" onclick="logout()">Salir</button></div></div></header><main>
 <div id="assignmentModal" class="modal hidden">
 <div class="modalBox">
