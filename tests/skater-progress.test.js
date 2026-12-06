@@ -241,3 +241,9 @@ test('encabezado, acceso, favicon y PWA comparten la misma versión del emblema'
   assert.ok(logo.includes('<circle') && logo.includes('<path'));
   assert.ok(!logo.includes('data:image/jpeg;base64,'));
 });
+
+test('cada entrega del Patinador muestra fecha, hora y estado acumulado',()=>{
+  assert.match(html,/const estadoMovimiento=qty>0&&acumuladoEntrega>=qty\?'LOTE COMPLETO':'PARCIAL'/);
+  assert.match(html,/escapeEntrega\(e\.fechaHora\|\|'Fecha no registrada'\)/);
+  assert.match(html,/eventosVisibles\.length\?'':\(del>0\?/);
+});

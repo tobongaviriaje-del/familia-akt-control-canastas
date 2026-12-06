@@ -116,14 +116,16 @@ test('el endpoint de avance entrega solo el lote vigente por modelo y no altera 
  for(const [index,token] of tokens.entries()){
   const response=await request(baseUrl,'/api/admin/work-lots/progress',{token});
   assert.equal(response.status,200,JSON.stringify(response.data));
-  if(index===1){
+  if(index===1||index===2){
    assert.deepEqual(response.data.lots.map(x=>x.model).sort(),['CHR','CR4 125','NKD']);
    for(const lot of response.data.lots){
     assert.deepEqual(Object.keys(lot).sort(),['code','model','number','percentage','skaters']);
     assert.equal(typeof lot.percentage,'number');
     assert.ok(Array.isArray(lot.skaters));
+    assert.deepEqual(lot.skaters.map(x=>x.percentage),[...lot.skaters.map(x=>x.percentage)].sort((a,b)=>a-b),'Patinadores ordenados de menor a mayor');
    }
-   assert.equal(JSON.stringify(response.data).includes('chr-active-1'),false,'Supervisor no debe recibir detalle de referencias');
+   assert.deepEqual(response.data.lots.map(x=>x.percentage),[...response.data.lots.map(x=>x.percentage)].sort((a,b)=>a-b),'Lotes ordenados de menor a mayor');
+   assert.equal(JSON.stringify(response.data).includes('chr-active-1'),false,'Perfiles de consulta no deben recibir detalle de referencias');
    continue;
   }
   assert.deepEqual(response.data.lots.map(x=>x.id).sort(),['active-CR4 125','chr-current','nkd-current']);

@@ -173,26 +173,27 @@ async function main() {
 
   const coordinatorState = await request(base, '/api/state', { token: coordinator });
   assert.equal(coordinatorState.status, 200);
-  assert.deepEqual(Object.keys(coordinatorState.data.users), ['ana'], 'Coordinación solo debe consultar perfiles Patinador');
-  assert.equal(coordinatorState.data.tareasArchivadas, undefined, 'Coordinación no debe recibir el historial administrativo');
-  assert.deepEqual(Object.keys(coordinatorState.data).sort(), [
-    'estibasRecibidas', 'freeDeliveries', 'lpnCatalog', 'queuedStandardBatches', 'tasks', 'users',
-  ], 'Coordinación recibe únicamente la lista permitida de datos operativos');
-  for (const key of ['adminConfig', 'permissions', 'systemSettings', 'auditLog', 'adminRecoveryUsed', 'patinadoresAuth']) {
-    assert.equal(coordinatorState.data[key], undefined, 'Coordinación no debe recibir el campo administrativo ' + key);
-  }
-  assert.equal(coordinatorState.data.tasks.length, 1, 'Coordinación puede consultar tareas operativas');
-  assert.deepEqual(coordinatorState.data.queuedStandardBatches, [], 'Coordinación conserva el flujo operativo de lotes en cola');
-  assert.deepEqual(coordinatorState.data.estibasRecibidas, [], 'Coordinación conserva la consulta operativa de estibas');
+  assert.deepEqual(coordinatorState.data.users, {}, 'Coordinación no recibe perfiles ni datos de usuarios');
+  assert.deepEqual(coordinatorState.data.tasks, [], 'Coordinación no recibe referencias ni entregas');
+  assert.deepEqual(coordinatorState.data.lpnCatalog, [], 'Coordinación no recibe catálogos operativos');
+  assert.deepEqual(coordinatorState.data.queuedStandardBatches, [], 'Coordinación no recibe lotes preparados');
+  assert.deepEqual(coordinatorState.data.freeDeliveries, [], 'Coordinación no recibe registros operativos');
+  assert.equal(coordinatorState.data.adminConfig, undefined);
+  assert.equal(coordinatorState.data.permissions, undefined);
+  assert.equal(coordinatorState.data.auditLog, undefined);
+
+  const coordinatorProgress = await request(base, '/api/admin/work-lots/progress', { token: coordinator });
+  assert.equal(coordinatorProgress.status, 200);
+  assert.equal(coordinatorProgress.data.soloLectura, true);
+  assert.equal(coordinatorProgress.data.lots[0].percentage, 50);
+  assert.equal(coordinatorProgress.data.lots[0].tasks, undefined, 'Coordinación solo recibe porcentajes');
+  assert.equal(coordinatorProgress.data.lots[0].totalUnits, undefined);
+  assert.equal(coordinatorProgress.data.lots[0].skaters[0].percentage, 50);
 
   const supervisorState = await request(base, '/api/state', { token: supervisor });
   assert.equal(supervisorState.status, 200);
   assert.deepEqual(supervisorState.data.users, {}, 'Supervisor no debe recibir usuarios');
   assert.deepEqual(supervisorState.data.tasks, [], 'Supervisor no debe recibir referencias ni registros operativos');
-
-  const coordinatorProgress = await request(base, '/api/admin/work-lots/progress', { token: coordinator });
-  assert.equal(coordinatorProgress.status, 200);
-  assert.ok(coordinatorProgress.data.lots[0].tasks, 'Coordinación puede consultar el detalle operativo autorizado');
 
   const supervisorProgress = await request(base, '/api/admin/work-lots/progress', { token: supervisor });
   assert.equal(supervisorProgress.status, 200);
@@ -201,6 +202,12 @@ async function main() {
   assert.equal(supervisorProgress.data.lots[0].skaters[0].percentage, 50);
   assert.equal(supervisorProgress.data.lots[0].tasks, undefined, 'Supervisor solo recibe porcentajes, nunca tareas o referencias');
   assert.equal(supervisorProgress.data.lots[0].totalUnits, undefined, 'Supervisor no debe recibir cantidades');
+
+  const assistantCoordinator = await request(base, '/api/assistant/production-summary', { token: coordinator });
+  assert.equal(assistantCoordinator.status, 200);
+  assert.equal(assistantCoordinator.data.lots[0].percentage, 50);
+  assert.equal(assistantCoordinator.data.lots[0].totalUnits, undefined, 'El asistente no debe entregar cantidades a Coordinación');
+  assert.equal(assistantCoordinator.data.skaters[0].deliveredUnits, undefined, 'El asistente no debe entregar unidades a Coordinación');
 
   const assistantSupervisor = await request(base, '/api/assistant/production-summary', { token: supervisor });
   assert.equal(assistantSupervisor.status, 200);
@@ -221,7 +228,7 @@ async function main() {
 
   const supervisorPhotos = await request(base, '/api/reference-photos/nkd/manifest', { token: supervisor });
   assert.equal(supervisorPhotos.status, 403, 'Supervisor no puede consultar fotos/catalogación de referencias');
-  for (const [role, token] of [['Admin', admin], ['Coordinador', coordinator], ['Patinador', skater]]) {
+  for (const [role, token] of [['Admin', admin], ['Patinador', skater]]) {
     const photos = await request(base, '/api/reference-photos/nkd/manifest', { token });
     assert.equal(photos.status, 404, role + ' debe tener permiso de lectura de fotos (el fixture no tiene manifiesto)');
   }
@@ -231,56 +238,18 @@ async function main() {
   });
   assert.equal(coordinatorAdminAction.status, 403, 'Coordinación no puede cambiar credenciales administrativas');
 
+  const coordinatorPhotosDenied = await request(base, '/api/reference-photos/nkd/manifest', { token: coordinator });
+  assert.equal(coordinatorPhotosDenied.status, 403, 'Coordinación no puede consultar fotos/catalogación de referencias');
+  const coordinatorLotDetailDenied = await request(base, '/api/work-lots/overview?model=NKD', { token: coordinator });
+  assert.equal(coordinatorLotDetailDenied.status, 403, 'Coordinación no puede consultar detalle operativo de lotes');
+
   const forbiddenCoordinatorWrite = await request(base, '/api/state', {
     method: 'PUT', token: coordinator,
-    body: { ...coordinatorState.data, tasks: [{ ...coordinatorState.data.tasks[0], producto: 'Cambio no autorizado' }] },
+    body: { tasks: [{ id: 'task-1', entregado: 60 }] },
   });
-  assert.equal(forbiddenCoordinatorWrite.status, 403, 'Coordinación no puede cambiar referencias');
-
-  const allowedCoordinatorWrite = await request(base, '/api/state', {
-    method: 'PUT', token: coordinator,
-    body: { ...coordinatorState.data, tasks: [{ ...coordinatorState.data.tasks[0], entregado: 60, estado: 'En proceso' }] },
-  });
-
-  assert.equal(allowedCoordinatorWrite.status, 200, 'Coordinación puede guardar avance operativo');
-
-  // Coordinación puede ajustar objetivos y capacidad desde sus controles de producción,
-  // siempre que el lote no quede por debajo de lo ya entregado y los cálculos sean consistentes.
-  let coordinatorFresh = await request(base, '/api/state', { token: coordinator });
-  let coordinatorTask = { ...coordinatorFresh.data.tasks[0], lote: 120, lotePiezas: 120, cantidad: 120 };
-  const allowedLotTarget = await request(base, '/api/state', {
-    method: 'PUT', token: coordinator,
-    body: { ...coordinatorFresh.data, tasks: [coordinatorTask] },
-  });
-  assert.equal(allowedLotTarget.status, 200, 'Coordinación puede ajustar el objetivo del lote');
-  coordinatorFresh = await request(base, '/api/state', { token: coordinator });
-  coordinatorTask = { ...coordinatorFresh.data.tasks[0], cantidad: 125, cantidadCanasta: 25, cantidadCanastaRaw: '25', numCanastas: 5, numCanastasRaw: '5' };
-  const allowedCapacity = await request(base, '/api/state', {
-    method: 'PUT', token: coordinator,
-    body: { ...coordinatorFresh.data, tasks: [coordinatorTask] },
-  });
-  assert.equal(allowedCapacity.status, 200, 'Coordinación puede ajustar capacidad y número de canastas válidos');
-
-  for (const [label, mutate] of [
-    ['un objetivo inferior a lo ya entregado', task => ({ ...task, lote: 40, lotePiezas: 40, cantidad: 40 })],
-    ['una capacidad inválida', task => ({ ...task, cantidadCanasta: 0, cantidadCanastaRaw: '0' })],
-    ['entregas superiores al objetivo', task => ({ ...task, entregado: 121 })],
-    ['entregas negativas', task => ({ ...task, entregado: -1 })],
-    ['el código de operación', task => ({ ...task, codigoLoteOperacion: 'KK999' })],
-    ['los metadatos del código', task => ({ ...task, codigoOperacionActualizadoPor: 'Coordinación' })],
-  ]) {
-    const fresh = await request(base, '/api/state', { token: coordinator });
-    assert.equal(fresh.status, 200);
-    const denied = await request(base, '/api/state', {
-      method: 'PUT', token: coordinator,
-      body: { ...fresh.data, tasks: [mutate(fresh.data.tasks[0])] },
-    });
-    assert.equal(denied.status, 403, 'Coordinación no puede guardar ' + label);
-    const afterDenied = await request(base, '/api/state', { token: coordinator });
-    assert.deepEqual(afterDenied.data.tasks[0], fresh.data.tasks[0],
-      'El intento rechazado no debe modificar datos al intentar ' + label);
-  }
-
+  assert.equal(forbiddenCoordinatorWrite.status, 403, 'Coordinación es de solo consulta y no puede modificar producción');
+  const stateAfterCoordinatorWrite = await request(base, '/api/state', { token: admin });
+  assert.equal(stateAfterCoordinatorWrite.data.tasks[0].entregado, 50, 'El intento de escritura de Coordinación no modifica producción');
 
   const forbiddenSupervisorWrite = await request(base, '/api/state', {
     method: 'PUT', token: supervisor,
@@ -306,8 +275,8 @@ async function main() {
   assert.ok(nkdSummary && chrSummary, 'Deben aparecer NKD y CHR');
   assert.equal(nkdSummary.percentage, 35, 'NKD debe sumar dos tareas: 70/200');
   assert.equal(chrSummary.percentage, 125 / 300 * 100, 'CHR debe sumar dos tareas: 125/300');
-  assert.deepEqual(nkdSummary.skaters.map(x => [x.name, x.percentage]), [['Ana', 50], ['Beto', 20]]);
-  assert.deepEqual(chrSummary.skaters.map(x => [x.name, x.percentage]), [['Ana', 50], ['Beto', 25]]);
+  assert.deepEqual(nkdSummary.skaters.map(x => [x.name, x.percentage]), [['Beto', 20], ['Ana', 50]], 'NKD ordenado de menor a mayor');
+  assert.deepEqual(chrSummary.skaters.map(x => [x.name, x.percentage]), [['Beto', 25], ['Ana', 50]], 'CHR ordenado de menor a mayor');
   for (const lot of multiSupervisor.data.lots) {
     assert.equal(lot.totalUnits, undefined, 'Supervisor no recibe cantidades');
     assert.equal(lot.tasks, undefined, 'Supervisor no recibe referencias ni tareas');
@@ -335,7 +304,9 @@ async function main() {
   const multiCoordinator = await request(base, '/api/admin/work-lots/progress', { token: coordinator });
   assert.equal(multiCoordinator.status, 200);
   assert.equal(multiCoordinator.data.lots.length, 2, 'Coordinación ve ambos lotes');
-  assert.ok(multiCoordinator.data.lots.every(lot => Array.isArray(lot.tasks)), 'Coordinación conserva detalle operativo');
+  assert.ok(multiCoordinator.data.lots.every(lot => !Array.isArray(lot.tasks) && lot.totalUnits === undefined), 'Coordinación solo recibe porcentajes');
+  assert.deepEqual(multiCoordinator.data.lots.map(lot => lot.percentage), [...multiCoordinator.data.lots.map(lot => lot.percentage)].sort((a,b)=>a-b), 'Coordinación recibe lotes de menor a mayor');
+  assert.ok(multiCoordinator.data.lots.every(lot => lot.skaters.every((person,index,all)=>index===0||all[index-1].percentage<=person.percentage)), 'Patinadores de cada lote aparecen de menor a mayor');
 
   process.stdout.write('OK: integración HTTP, sesiones, permisos Admin/Coordinador/Supervisor/Patinador, porcentajes, asistente, fotos y escrituras restringidas.\n');
 }

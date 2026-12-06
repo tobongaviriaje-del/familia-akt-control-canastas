@@ -375,7 +375,11 @@ test('AKT INTELIGENTE entrega solo indicadores permitidos por perfil y no modifi
   const coordinator = await request(baseUrl, '/api/assistant/production-summary', { token: coordinatorToken });
   assert.equal(coordinator.status, 200);
   assert.equal(coordinator.data.role, 'Coordinador');
-  assert.equal(coordinator.data.summary.percentage, 20);
+  assert.equal(coordinator.data.summary, undefined, 'Coordinación solo recibe porcentajes, no cantidades');
+  assert.equal(coordinator.data.lots[0].percentage, 20);
+  assert.equal(coordinator.data.lots[0].totalUnits, undefined);
+  assert.equal(coordinator.data.skaters[0].percentage, 20);
+  assert.equal(coordinator.data.skaters[0].deliveredUnits, undefined);
   const coordinatorState = await request(baseUrl, '/api/state', { token: coordinatorToken });
   assert.equal(coordinatorState.status, 200);
   const rejectedFreeDelivery = await request(baseUrl, '/api/state', {
