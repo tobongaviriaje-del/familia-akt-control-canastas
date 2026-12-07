@@ -33,6 +33,7 @@ test('Patinadores y Administración reciben el lote de trabajo realmente selecci
   {id:'chr-old-1',model:'CHR',number:1,codigoLoteOperacion:'CHR-OLD',createdAt:old,updatedAt:old,tasks:[{id:'old1',codigoLoteOperacion:'CHR-OLD',ean:'EAN-OLD',puesto:'PRE 1',cantidad:80,entregado:10,entregas:[{cantidad:10,fechaHora:'4/12/2026, 12:00:00 p. m.'}]}]},
   {id:'chr-expired-0',model:'CHR',number:0,codigoLoteOperacion:'CHR-EXPIRED',createdAt:old,updatedAt:old,tasks:[{id:'expired0',codigoLoteOperacion:'CHR-EXPIRED',ean:'EAN-EXPIRED',puesto:'PRE 1',cantidad:80,entregado:10,entregas:[{cantidad:10,fechaHora:'15/1/2024, 12:00:00 p. m.'}]}]},
   {id:'chr-complete-4',model:'CHR',number:4,codigoLoteOperacion:'CHR-COMPLETE',createdAt:exceptionDate,updatedAt:now,tasks:[{id:'complete4',codigoLoteOperacion:'CHR-COMPLETE',ean:'EAN-COMPLETE',puesto:'PRE 1',cantidad:80,entregado:80}]},
+  {id:'chr-worked-dec-5',model:'CHR',number:8,codigoLoteOperacion:'CHR-DEC-5',createdAt:old,updatedAt:old,tasks:[{id:'workeddec5',codigoLoteOperacion:'CHR-DEC-5',puesto:'PRE 1',cantidad:80,entregado:10,entregas:[{cantidad:10,fechaHora:'5/12/2026, 9:15:00 a. m.'}]}]},
   {id:'chr-created-december-but-not-worked',model:'CHR',number:6,codigoLoteOperacion:'CHR-NOT-WORKED',createdAt:exceptionDate,updatedAt:old,tasks:[{id:'notworked',codigoLoteOperacion:'CHR-NOT-WORKED',puesto:'PRE 1',cantidad:80,entregado:10,entregas:[{cantidad:10,fechaHora:'15/1/2024, 12:00:00 p. m.'}]}]},
   {id:'chr-today-2',model:'CHR',number:2,updatedAt:now,tasks:[{id:'today2',puesto:'PRE 1',cantidad:80,entregado:10}]},
   {id:'chr-today-3',model:'CHR',number:3,codigoLoteOperacion:'CHR-TODAY',createdAt:now,updatedAt:now,tasks:[{id:'today3',codigoLoteOperacion:'CHR-TODAY',ean:'EAN-TODAY',puesto:'PRE 1',cantidad:80,entregado:20}]},
@@ -58,7 +59,7 @@ test('Patinadores y Administración reciben el lote de trabajo realmente selecci
  assert.equal(adminLogin.status,200,JSON.stringify(adminLogin.data));
  const dashboard=await request(baseUrl,'/api/admin/work-lots/progress',{token:adminLogin.data.token});
  assert.equal(dashboard.status,200,JSON.stringify(dashboard.data));
- assert.deepEqual(dashboard.data.lots.map(x=>x.id),['chr-old-1','chr-today-3'],'Debe conservar la excepción parcial del 4 de diciembre y el lote seleccionado hoy; debe ocultar parciales antiguos fuera de la excepción y lotes completados.');
+ assert.deepEqual(dashboard.data.lots.map(x=>x.id),['chr-old-1','chr-today-3','chr-worked-dec-5'],'Debe conservar la excepción parcial del 4 de diciembre y el lote seleccionado hoy; debe ocultar parciales antiguos fuera de la excepción y lotes completados.');
  const favicon=await request(baseUrl,'/favicon.ico');
  assert.equal(favicon.status,200,'el navegador debe recibir el icono y no un 404');
  assert.match(favicon.data,/svg/i);
