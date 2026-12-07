@@ -200,10 +200,10 @@ function workLotRecentlyCompleted(row,now=new Date()){
 function workLotEventBogotaDate(value){
  const raw=String(value||'').trim();
  if(!raw)return '';
- const iso=raw.match(/^(\\d{4})-(\\d{2})-(\\d{2})/);
+ const iso=raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
  if(iso)return iso[1]+'-'+iso[2]+'-'+iso[3];
  // Los movimientos históricos se guardan como fechaHora en formato es-CO (d/m/yyyy).
- const local=raw.match(/\\b(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})\\b/);
+ const local=raw.match(/\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/);
  if(!local)return '';
  return local[3]+'-'+String(Number(local[2])).padStart(2,'0')+'-'+String(Number(local[1])).padStart(2,'0');
 }
