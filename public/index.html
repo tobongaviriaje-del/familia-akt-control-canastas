@@ -334,10 +334,11 @@ function guardarCodigoOperacionCompartido(){
 }
 let selectedTrackingOperation='';
 let selectedSupervisorSkater='';
-let skaterWorkLotProgress=null,skaterWorkLotProgressLoading=false,skaterWorkLotProgressError='';
+let skaterWorkLotProgress=null,skaterWorkLotProgressLoading=false,skaterWorkLotProgressError='',skaterWorkLotProgressLoadedAt=0;
 async function cargarDatosProgresoPatinadores(forzar=false){
- if(skaterWorkLotProgressLoading||(!forzar&&skaterWorkLotProgress!==null))return;
- skaterWorkLotProgressLoading=true;skaterWorkLotProgressError='';
+ if(skaterWorkLotProgressLoading||(!forzar&&skaterWorkLotProgress!==null&&Date.now()-skaterWorkLotProgressLoadedAt<15000))return;
+ skaterWorkLotProgressLoading=true;skaterWorkLotProgressError='';skaterWorkLotProgress=null;
+ renderProgresoPatinadores();
  try{
   const token=sessionStorage.getItem('cc_session_token');
   const response=await fetch('/api/admin/work-lots/progress',{cache:'no-store',headers:token?{Authorization:'Bearer '+token}:{}});
@@ -346,7 +347,7 @@ async function cargarDatosProgresoPatinadores(forzar=false){
   if(!Array.isArray(data.lots))throw new Error('El servidor respondió sin la lista de lotes. No se mostrarán totales incompletos.');
   skaterWorkLotProgress=data.lots;
  }catch(error){skaterWorkLotProgressError=error.message||'No se pudieron consultar los lotes de trabajo.';}
- finally{skaterWorkLotProgressLoading=false;renderProgresoPatinadores();}
+ finally{skaterWorkLotProgressLoadedAt=Date.now();skaterWorkLotProgressLoading=false;renderProgresoPatinadores();}
 }
 function seleccionarPatinadorSupervisor(username){selectedSupervisorSkater=String(username||'');renderProgresoPatinadores();}
 let ccAlertAudio=null,ccAlertAudioEnabled=localStorage.getItem('cc_alertas_lote_audio')==='1';
