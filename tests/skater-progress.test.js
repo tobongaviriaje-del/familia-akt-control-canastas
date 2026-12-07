@@ -82,7 +82,7 @@ test('deduplica el mismo movimiento cuando los registros usan alias distintos', 
 });
 
 test('el comparativo consulta los lotes reales del servidor y no depende solo de /api/state', () => {
-  assert.match(html, /fetch\('\/api\/admin\/work-lots\/progress'/);
+  assert.match(html, /fetch\('\/api\/admin\/work-lots\/progress'/);\n  assert.match(html, /skaterWorkLotProgressLoadedAt/);\n  assert.match(html, /Date\.now\(\)-skaterWorkLotProgressLoadedAt<15000/);
   assert.match(html, /combinarTareasProgreso\(lotTasks\)/);
   assert.match(html, /const adminLotCards=isSupervisor\?'':/);
   assert.match(html, /Entrega por patinador/);
@@ -230,7 +230,7 @@ test('encabezado, acceso, favicon y PWA comparten la misma versión del emblema'
   assert.ok(html.includes('class="loginLogo" src="/familia-akt-logo.svg?v=19"'));
   assert.ok(html.includes('rel="icon" href="/familia-akt-logo.svg?v=19"'));
   assert.ok(html.includes('rel="apple-touch-icon" href="/familia-akt-logo.svg?v=19"'));
-  assert.ok(sw.includes("CACHE='familia-akt-v86'"));
+  assert.ok(sw.includes("CACHE='familia-akt-v87'"));
   assert.ok(sw.includes('/familia-akt-logo.svg?v=19'));
   assert.equal(manifest.icons[0].src, '/familia-akt-logo.svg?v=19');
   const logo = fs.readFileSync(path.join(__dirname, '../public/familia-akt-logo.svg'), 'utf8');
