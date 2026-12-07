@@ -562,9 +562,9 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
    const pending=currentTasks.reduce((sum,task)=>sum+Math.max(0,workLotTarget(task)-workLotNumber(task&&task.entregado)),0);
    if(pending<=0)continue;
    const startedToday=!!selection.startedAt&&workLotBogotaDate(selection.startedAt)===today;
-   // Un GET puede crear o actualizar la instantánea del lote, pero no lo inicia.
-   // Solo la selección explícita de hoy o una entrega parcial demuestran trabajo vigente.
-   if(!startedToday&&!workLotHasDeliveryActivity(currentTasks))continue;
+   // La selección explícita de hoy reactiva el lote. Una selección antigua con parciales
+   // no lo mantiene visible, salvo la excepción de los lotes del 4 y 5 de diciembre.
+   if(!startedToday&&(!workLotIsDecemberException(row)||!workLotHasDeliveryActivity(currentTasks)))continue;
    const lotId=String(row.id);
    if(!activeByLot.has(lotId))activeByLot.set(lotId,{row,model,patinadores:new Set(),startedAt:selection.startedAt||selection.updatedAt||null,currentTasks});
    const entry=activeByLot.get(lotId);
