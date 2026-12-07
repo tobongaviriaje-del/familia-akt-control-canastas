@@ -205,9 +205,10 @@ function workLotIsDecemberException(row){
 function workLotVisibleRows(row,rows){
  const sameModel=rows.filter(x=>x&&x.model===row.model);
  const today=workLotBogotaDate(new Date().toISOString());
- const workedToday=sameModel.filter(x=>workLotBogotaDate(x.updatedAt||x.createdAt)===today);
+ const pendingRows=sameModel.filter(x=>!workLotIsCompleted(x));
+ const workedToday=pendingRows.filter(x=>workLotBogotaDate(x.updatedAt||x.createdAt)===today);
  const lastWorkedNumber=Math.max(workLotNumber(row.number),...workedToday.map(x=>workLotNumber(x.number)));
- const next=sameModel.find(x=>workLotNumber(x.number)===lastWorkedNumber+1);
+ const next=pendingRows.find(x=>workLotNumber(x.number)===lastWorkedNumber+1);
  const visible=new Map([...workedToday,row,next].filter(Boolean).map(x=>[String(x.id),x]));
  return [...visible.values()].sort((a,b)=>workLotNumber(a.number)-workLotNumber(b.number)).map(x=>({id:x.id,number:x.number}));
 }
