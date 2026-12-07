@@ -414,7 +414,7 @@ function renderProgresoPatinadores(){
  }
  if(!['Admin','Supervisor'].includes(current.role)&&!isCoordinator){panel.classList.add('hidden');return;}
  panel.classList.remove('hidden');if(progress)progress.innerHTML='Consulta de avance por lote u operación. Esta vista no modifica entregas ni estándares.';
- if(skaterWorkLotProgress===null){
+ if(skaterWorkLotProgress===null||Date.now()-skaterWorkLotProgressLoadedAt>=15000){
   box.innerHTML=skaterWorkLotProgressLoading?'<p class="notice">Consultando los lotes de trabajo y sus entregas directamente en el servidor…</p>':
    (skaterWorkLotProgressError?'<p class="error">No se pudieron cargar los datos reales: '+esc(skaterWorkLotProgressError)+'</p><button type="button" class="secondary" onclick="cargarDatosProgresoPatinadores(true)">Reintentar consulta</button>':'<p class="notice">Cargando entregas registradas en los lotes de trabajo…</p>');
   if(!skaterWorkLotProgressLoading&&!skaterWorkLotProgressError)cargarDatosProgresoPatinadores();
