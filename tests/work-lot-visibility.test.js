@@ -41,7 +41,7 @@ test('Patinadores y Administración reciben el lote de trabajo realmente selecci
  ];
  fs.writeFileSync(path.join(dataDir,'state.json'),JSON.stringify(state));
  fs.writeFileSync(path.join(dataDir,'work-lots.json'),JSON.stringify(lots));
- fs.writeFileSync(path.join(dataDir,'work-lot-selections.json'),JSON.stringify({'patinador1|CHR':{lotId:'chr-today-3',startedAt:now,updatedAt:now},'patinador2|CR4 125':{lotId:'cr4-stale-1',startedAt:old,updatedAt:old}}));
+ fs.writeFileSync(path.join(dataDir,'work-lot-selections.json'),JSON.stringify({'patinador1|CHR':{lotId:'chr-today-3',startedAt:now,updatedAt:now},'patinador2|CR4 125':{lotId:'cr4-stale-1',startedAt:old,updatedAt:old},'patinador2|CHR':{lotId:'chr-expired-0',startedAt:old,updatedAt:old}}));
  const beforeState=fs.readFileSync(path.join(dataDir,'state.json'),'utf8'),beforeLots=fs.readFileSync(path.join(dataDir,'work-lots.json'),'utf8');
  const port=await freePort(),baseUrl='http://127.0.0.1:'+port;
  const child=spawn(process.execPath,['server.js'],{cwd:temp,env:{...process.env,PORT:String(port)},stdio:'ignore'});
