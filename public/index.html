@@ -21,6 +21,11 @@
 #appView.cc-supervisor-view .akt-supervisor-section h3{margin:0;font-size:19px;color:#10233f}
 #appView.cc-supervisor-view .akt-supervisor-section p{margin:3px 0 0;color:#64748b;font-size:12px}
 #appView.cc-supervisor-view .akt-supervisor-refresh{width:auto;min-height:40px;margin:0;padding:9px 13px;border-radius:11px;background:#e8f1ff;color:#0753c7;border:1px solid #c8ddff;font-size:13px}
+#appView.cc-supervisor-view .akt-supervisor-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+#appView.cc-supervisor-view .akt-supervisor-filter{display:flex;align-items:end;gap:10px;flex-wrap:wrap;padding:12px;margin:8px 0 14px;border:1px solid #dbeafe;border-radius:14px;background:#f8fbff}
+#appView.cc-supervisor-view .akt-supervisor-filter label{flex:1 1 180px;margin:0;color:#34445b}
+#appView.cc-supervisor-view .akt-supervisor-filter select{margin:0;min-width:180px;flex:2 1 220px}
+@media(max-width:520px){#appView.cc-supervisor-view .akt-supervisor-actions{width:100%;justify-content:stretch}#appView.cc-supervisor-view .akt-supervisor-actions button{flex:1}#appView.cc-supervisor-view .akt-supervisor-filter button{width:100%}}
 #appView.cc-supervisor-view .akt-active-lot{padding:18px;margin:12px 0;border:1px solid #dce5f0;border-radius:19px;background:#fff;box-shadow:0 7px 22px #0b2c5010}
 #appView.cc-supervisor-view .akt-active-lot h3{margin:0 0 14px;padding-bottom:12px;border-bottom:1px solid #e8edf4;font-size:clamp(17px,3.7vw,21px);line-height:1.3;color:#0f2442}
 #appView.cc-supervisor-view .akt-lot-progress{height:11px;margin:8px 0 17px;overflow:hidden;border-radius:20px;background:#e8edf3}
@@ -334,6 +339,7 @@ function guardarCodigoOperacionCompartido(){
 }
 let selectedTrackingOperation='';
 let selectedSupervisorSkater='';
+let supervisorLotFilterOpen=false,supervisorLotFilterModel='';
 let skaterWorkLotProgress=null,skaterWorkLotProgressLoading=false,skaterWorkLotProgressError='',skaterWorkLotProgressLoadedAt=0;
 async function cargarDatosProgresoPatinadores(forzar=false){
  if(skaterWorkLotProgressLoading||(!forzar&&skaterWorkLotProgress!==null&&Date.now()-skaterWorkLotProgressLoadedAt<15000))return;
@@ -350,6 +356,8 @@ async function cargarDatosProgresoPatinadores(forzar=false){
  finally{skaterWorkLotProgressLoadedAt=Date.now();skaterWorkLotProgressLoading=false;renderProgresoPatinadores();}
 }
 function seleccionarPatinadorSupervisor(username){selectedSupervisorSkater=String(username||'');renderProgresoPatinadores();}
+function toggleFiltroLotesSupervisor(){supervisorLotFilterOpen=!supervisorLotFilterOpen;renderProgresoPatinadores();}
+function cambiarFiltroModeloSupervisor(value){supervisorLotFilterModel=String(value||'');renderProgresoPatinadores();}
 let ccAlertAudio=null,ccAlertAudioEnabled=localStorage.getItem('cc_alertas_lote_audio')==='1';
 async function activarAvisosLote(){try{const AC=window.AudioContext||window.webkitAudioContext;if(AC){ccAlertAudio=ccAlertAudio||new AC();if(ccAlertAudio.state==='suspended')await ccAlertAudio.resume();}ccAlertAudioEnabled=true;localStorage.setItem('cc_alertas_lote_audio','1');if(navigator.vibrate)navigator.vibrate([120,70,120]);reproducirAvisoLote();renderProgresoPatinadores();}catch(e){alert('El navegador no permitió activar el sonido. Revisa los permisos del dispositivo.');}}
 function reproducirAvisoLote(){if(!ccAlertAudioEnabled||!ccAlertAudio)return;try{if(ccAlertAudio.state==='suspended')ccAlertAudio.resume();const now=ccAlertAudio.currentTime;[0,0.22,0.44].forEach((d,i)=>{const o=ccAlertAudio.createOscillator(),g=ccAlertAudio.createGain();o.type='sine';o.frequency.value=i===1?1046:880;g.gain.setValueAtTime(0.0001,now+d);g.gain.exponentialRampToValueAtTime(0.18,now+d+0.025);g.gain.exponentialRampToValueAtTime(0.0001,now+d+0.18);o.connect(g);g.connect(ccAlertAudio.destination);o.start(now+d);o.stop(now+d+0.19);});}catch(e){}}
@@ -422,16 +430,21 @@ function renderProgresoPatinadores(){
  }
  if(current.role==='Supervisor'){
   if(!Array.isArray(skaterWorkLotProgress)||!skaterWorkLotProgress.every(lot=>lot&&Array.isArray(lot.skaters))){box.innerHTML='<p class="error">El servidor no entregó el resumen protegido del Supervisor. No se mostrarán datos de detalle.</p>';return;}
-  const cards=skaterWorkLotProgress.map(lot=>{
+  const availableModels=[...new Set(skaterWorkLotProgress.map(lot=>String(lot.model||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
+  if(supervisorLotFilterModel&&!availableModels.includes(supervisorLotFilterModel))supervisorLotFilterModel='';
+  const visibleLots=skaterWorkLotProgress.filter(lot=>!supervisorLotFilterModel||String(lot.model||'')===supervisorLotFilterModel);
+  const cards=visibleLots.map(lot=>{
    const lotPct=Math.max(0,Math.min(100,Number(lot.percentage)||0));
    const name=String(lot.model||'Modelo')+' · '+(lot.code?String(lot.code)+' · ':'')+'Lote '+String(lot.number??'—');
    const skaters=Array.isArray(lot.skaters)?lot.skaters:[];
    return '<section class="akt-active-lot"><h3>'+esc(name)+'</h3><div class="akt-role-row"><span>Avance del lote</span><span class="akt-role-pct">'+fmt(lotPct)+'%</span></div><div class="akt-lot-progress" role="progressbar" aria-label="Avance del lote" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+lotPct+'"><span style="width:'+lotPct+'%"></span></div><div class="akt-lot-label">Entrega por patinador</div>'+(skaters.length?skaters.map(person=>'<div class="akt-role-row"><span>'+esc(person.name)+'</span><span class="akt-role-pct">'+fmt(Math.max(0,Math.min(100,Number(person.percentage)||0)))+'%</span></div>').join(''):'<p class="muted">No hay porcentajes individuales disponibles para este lote.</p>')+'</section>';
   }).join('');
-  const activeLots=skaterWorkLotProgress.length;
-  const avg=activeLots?skaterWorkLotProgress.reduce((sum,lot)=>sum+Math.max(0,Math.min(100,Number(lot.percentage)||0)),0)/activeLots:0;
-  const skaterCount=new Set(skaterWorkLotProgress.flatMap(lot=>(Array.isArray(lot.skaters)?lot.skaters:[]).map(person=>String(person.name||'').trim()).filter(Boolean))).size;
-  box.innerHTML='<div class="akt-supervisor-intro"><h2>Tablero de producción</h2><p>Seguimiento de lotes activos y entregas por patinador · Solo consulta</p></div><div class="akt-supervisor-stats"><div class="akt-supervisor-stat"><strong>'+activeLots+'</strong><span>LOTES ACTIVOS</span></div><div class="akt-supervisor-stat"><strong>'+fmt(avg)+'%</strong><span>AVANCE PROMEDIO</span></div><div class="akt-supervisor-stat"><strong>'+skaterCount+'</strong><span>PATINADORES</span></div></div><div class="akt-supervisor-section"><div><h3>Avance por lote</h3><p>Porcentajes de entrega por zona de trabajo</p></div><button type="button" class="akt-supervisor-refresh" onclick="cargarDatosProgresoPatinadores(true)">↻ Actualizar</button></div>'+(cards||'<div class="akt-lot-empty">No hay lotes activos para mostrar en este momento.</div>');
+  const activeLots=visibleLots.length;
+  const avg=activeLots?visibleLots.reduce((sum,lot)=>sum+Math.max(0,Math.min(100,Number(lot.percentage)||0)),0)/activeLots:0;
+  const skaterCount=new Set(visibleLots.flatMap(lot=>(Array.isArray(lot.skaters)?lot.skaters:[]).map(person=>String(person.name||'').trim()).filter(Boolean))).size;
+  const filterOptions='<option value="">Todos los modelos</option>'+availableModels.map(model=>'<option value="'+esc(model)+'"'+(supervisorLotFilterModel===model?' selected':'')+'>'+esc(model)+'</option>').join('');
+  const filterPanel=supervisorLotFilterOpen?'<div class="akt-supervisor-filter"><label for="supervisorLotFilterModel">Filtrar por modelo</label><select id="supervisorLotFilterModel" onchange="cambiarFiltroModeloSupervisor(this.value)">'+filterOptions+'</select><button type="button" class="akt-supervisor-refresh" onclick="cambiarFiltroModeloSupervisor(\'\')">Limpiar filtro</button></div>':'';
+  box.innerHTML='<div class="akt-supervisor-intro"><h2>Tablero de producción</h2><p>Seguimiento de lotes activos y entregas por patinador · Solo consulta</p></div><div class="akt-supervisor-stats"><div class="akt-supervisor-stat"><strong>'+activeLots+'</strong><span>LOTES ACTIVOS</span></div><div class="akt-supervisor-stat"><strong>'+fmt(avg)+'%</strong><span>AVANCE PROMEDIO</span></div><div class="akt-supervisor-stat"><strong>'+skaterCount+'</strong><span>PATINADORES</span></div></div><div class="akt-supervisor-section"><div><h3>Avance por lote</h3><p>Porcentajes de entrega por patinador</p></div><div class="akt-supervisor-actions"><button type="button" class="akt-supervisor-refresh" aria-expanded="'+supervisorLotFilterOpen+'" onclick="toggleFiltroLotesSupervisor()">⌕ Filtrar</button><button type="button" class="akt-supervisor-refresh" onclick="cargarDatosProgresoPatinadores(true)">↻ Actualizar</button></div></div>'+filterPanel+(cards||'<div class="akt-lot-empty">No hay lotes activos para el filtro seleccionado.</div>');
   return;
  }
  const lotTasks=tareasLotesParaProgreso(skaterWorkLotProgress);

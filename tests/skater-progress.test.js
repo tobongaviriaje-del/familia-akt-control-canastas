@@ -243,3 +243,12 @@ test('encabezado, acceso, favicon y PWA comparten la misma versión del emblema'
   assert.ok(logo.includes('<circle') && logo.includes('<path'));
   assert.ok(!logo.includes('data:image/jpeg;base64,'));
 });
+
+test('el Supervisor dispone de un filtro funcional por modelo sin exponer herramientas administrativas', () => {
+  assert.match(html, /function toggleFiltroLotesSupervisor\(\)/);
+  assert.match(html, /function cambiarFiltroModeloSupervisor\(value\)/);
+  assert.match(html, /aria-expanded="\'+supervisorLotFilterOpen\+'"/);
+  assert.match(html, /Filtrar por modelo/);
+  assert.match(html, /const visibleLots=skaterWorkLotProgress\.filter/);
+  assert.match(html, /#appView\.cc-supervisor-view \.akt-supervisor-filter/);
+});
