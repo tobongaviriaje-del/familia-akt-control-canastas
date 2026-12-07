@@ -197,10 +197,25 @@ function workLotRecentlyCompleted(row,now=new Date()){
  const date=workLotBogotaDate(row.completedAt||''),today=workLotBogotaDate(now.toISOString());
  return !!date&&(date===today||date===workLotBogotaDateOffset(today,-1));
 }
-function workLotIsDecemberException(row){
- // Excepción operativa solicitada para los lotes del 4 y 5 de diciembre de 2026.
- const date=workLotBogotaDate(row&&row.createdAt||'');
- return date==='2026-12-04'||date==='2026-12-05';
+function workLotEventBogotaDate(value){
+ const raw=String(value||'').trim();
+ if(!raw)return '';
+ const iso=raw.match(/^(\\d{4})-(\\d{2})-(\\d{2})/);
+ if(iso)return iso[1]+'-'+iso[2]+'-'+iso[3];
+ // Los movimientos históricos se guardan como fechaHora en formato es-CO (d/m/yyyy).
+ const local=raw.match(/\\b(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})\\b/);
+ if(!local)return '';
+ return local[3]+'-'+String(Number(local[2])).padStart(2,'0')+'-'+String(Number(local[1])).padStart(2,'0');
+}
+function workLotWorkedOnDecemberException(tasks){
+ // La excepción depende de movimientos reales de producción hechos el 4 o 5,
+ // no de cuándo se creó o editó el registro del lote.
+ const dates=new Set(['2026-12-04','2026-12-05']);
+ return (Array.isArray(tasks)?tasks:[]).some(task=>{
+  if(!task||typeof task!=='object')return false;
+  const movements=[...(Array.isArray(task.entregas)?task.entregas:[]),...(task.entrega&&typeof task.entrega==='object'?[task.entrega]:[]),...(Array.isArray(task.confirmacionesCanastas)?task.confirmacionesCanastas:[])];
+  return movements.some(event=>event&&typeof event==='object'&&Math.max(0,workLotNumber(event.cantidad??event.unidades??event.canastas))>0&&dates.has(workLotEventBogotaDate(event.fechaHora||event.timestamp||event.createdAt)));
+ });
 }
 function workLotVisibleRows(row,rows){
  const sameModel=rows.filter(x=>x&&x.model===row.model);
@@ -565,7 +580,7 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
    const startedToday=!!selection.startedAt&&workLotBogotaDate(selection.startedAt)===today;
    // La selección explícita de hoy reactiva el lote. Una selección antigua con parciales
    // no lo mantiene visible, salvo la excepción de los lotes del 4 y 5 de diciembre.
-   if(!startedToday&&(!workLotIsDecemberException(row)||!workLotHasDeliveryActivity(currentTasks)))continue;
+   if(!startedToday&&(!workLotWorkedOnDecemberException(currentTasks)))continue;
    const lotId=String(row.id);
    if(!activeByLot.has(lotId))activeByLot.set(lotId,{row,model,patinadores:new Set(),startedAt:selection.startedAt||selection.updatedAt||null,currentTasks});
    const entry=activeByLot.get(lotId);
@@ -583,7 +598,7 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
    const pending=currentTasks.reduce((sum,task)=>sum+Math.max(0,workLotTarget(task)-workLotNumber(task&&task.entregado)),0);
    // No rescatar lotes antiguos por tener parciales: solo se conserva la excepción
    // del 4 y 5 de diciembre mientras siga pendiente. Al 100% sale inmediatamente.
-   if(pending<=0||!workLotHasDeliveryActivity(currentTasks)||!workLotIsDecemberException(row))continue;
+   if(pending<=0||!workLotWorkedOnDecemberException(currentTasks))continue;
    const patinadores=new Set(Object.entries(users).filter(([username,user])=>user&&user.role==='Patinador'&&currentTasks.some(task=>workLotUserCanTask(user,username,task))).map(([username,user])=>String(user.name||user.nombre||username)));
    activeByLot.set(String(row.id),{row,model,patinadores,startedAt:row.updatedAt||row.createdAt||null,currentTasks});
   }
