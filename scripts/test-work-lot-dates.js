@@ -9,7 +9,7 @@ assert(start >= 0 && end > start, 'No se encontraron las funciones de cálculo y
 
 const context = {};
 vm.createContext(context);
-vm.runInContext(source.slice(start, end) + '\nthis.logic = { workLotNumber, workLotTarget, workLotBogotaDate, workLotBogotaDateOffset, workLotIsCompleted, workLotRecentlyCompleted, workLotModel, workLotActiveModels };', context);
+vm.runInContext(source.slice(start, end) + '\nthis.logic = { workLotNumber, workLotTarget, workLotBogotaDate, workLotBogotaDateOffset, workLotIsCompleted, workLotRecentlyCompleted, workLotIsDecemberException, workLotModel, workLotActiveModels };', context);
 const logic = context.logic;
 
 const activeModels = logic.workLotActiveModels([{ standardMoto: 'NKD' }, { modelo: 'VOGE 180BES' }, { modeloMoto: 'CHR' }, {}]);
@@ -28,6 +28,11 @@ assert.equal(logic.workLotBogotaDate('2026-11-27T05:00:01.000Z'), '2026-11-27', 
 assert.equal(logic.workLotBogotaDateOffset('2026-03-01', -1), '2026-02-28', 'Debe manejar cambio de mes');
 assert.equal(logic.workLotBogotaDateOffset('2026-01-01', -1), '2025-12-31', 'Debe manejar cambio de año');
 assert.equal(logic.workLotBogotaDateOffset('2024-03-01', -1), '2024-02-29', 'Debe manejar año bisiesto');
+
+assert.equal(logic.workLotIsDecemberException({ createdAt: '2026-12-04T10:00:00-05:00' }), true, 'Debe conservar la excepción del 4 de diciembre');
+assert.equal(logic.workLotIsDecemberException({ createdAt: '2026-12-05T10:00:00-05:00' }), true, 'Debe conservar la excepción del 5 de diciembre');
+assert.equal(logic.workLotIsDecemberException({ createdAt: '2026-12-03T10:00:00-05:00' }), false, 'No debe conservar lotes parciales del 3 de diciembre');
+assert.equal(logic.workLotIsDecemberException({ createdAt: '2026-12-06T10:00:00-05:00' }), false, 'No debe conservar lotes parciales del 6 de diciembre');
 
 assert.equal(logic.workLotRecentlyCompleted(rowAt('2026-11-26T17:00:00.000Z'), today), true, 'Lote completado hoy debe mostrarse');
 assert.equal(logic.workLotRecentlyCompleted(rowAt('2026-11-25T17:00:00.000Z'), today), true, 'Lote completado ayer debe mostrarse durante el día de gracia');
