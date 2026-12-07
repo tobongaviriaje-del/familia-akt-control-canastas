@@ -197,12 +197,18 @@ function workLotRecentlyCompleted(row,now=new Date()){
  const date=workLotBogotaDate(row.completedAt||''),today=workLotBogotaDate(now.toISOString());
  return !!date&&(date===today||date===workLotBogotaDateOffset(today,-1));
 }
+function workLotIsDecemberException(row){
+ // Excepción operativa solicitada para los lotes del 4 y 5 de diciembre de 2026.
+ const date=workLotBogotaDate(row&&row.createdAt||'');
+ return date==='2026-12-04'||date==='2026-12-05';
+}
 function workLotVisibleRows(row,rows){
  const sameModel=rows.filter(x=>x&&x.model===row.model);
  const today=workLotBogotaDate(new Date().toISOString());
- const workedToday=sameModel.filter(x=>workLotBogotaDate(x.updatedAt||x.createdAt)===today);
+ const pendingRows=sameModel.filter(x=>!workLotIsCompleted(x));
+ const workedToday=pendingRows.filter(x=>workLotBogotaDate(x.updatedAt||x.createdAt)===today);
  const lastWorkedNumber=Math.max(workLotNumber(row.number),...workedToday.map(x=>workLotNumber(x.number)));
- const next=sameModel.find(x=>workLotNumber(x.number)===lastWorkedNumber+1);
+ const next=pendingRows.find(x=>workLotNumber(x.number)===lastWorkedNumber+1);
  const visible=new Map([...workedToday,row,next].filter(Boolean).map(x=>[String(x.id),x]));
  return [...visible.values()].sort((a,b)=>workLotNumber(a.number)-workLotNumber(b.number)).map(x=>({id:x.id,number:x.number}));
 }
@@ -557,9 +563,9 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
    const pending=currentTasks.reduce((sum,task)=>sum+Math.max(0,workLotTarget(task)-workLotNumber(task&&task.entregado)),0);
    if(pending<=0)continue;
    const startedToday=!!selection.startedAt&&workLotBogotaDate(selection.startedAt)===today;
-   // Un GET puede crear o actualizar la instantánea del lote, pero no lo inicia.
-   // Solo la selección explícita de hoy o una entrega parcial demuestran trabajo vigente.
-   if(!startedToday&&!workLotHasDeliveryActivity(currentTasks))continue;
+   // La selección explícita de hoy reactiva el lote. Una selección antigua con parciales
+   // no lo mantiene visible, salvo la excepción de los lotes del 4 y 5 de diciembre.
+   if(!startedToday&&(!workLotIsDecemberException(row)||!workLotHasDeliveryActivity(currentTasks)))continue;
    const lotId=String(row.id);
    if(!activeByLot.has(lotId))activeByLot.set(lotId,{row,model,patinadores:new Set(),startedAt:selection.startedAt||selection.updatedAt||null,currentTasks});
    const entry=activeByLot.get(lotId);
@@ -575,7 +581,9 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
    const currentTasks=currentTasksForRow(row,model);
    if(!currentTasks.length)continue;
    const pending=currentTasks.reduce((sum,task)=>sum+Math.max(0,workLotTarget(task)-workLotNumber(task&&task.entregado)),0);
-   if(pending<=0||!workLotHasDeliveryActivity(currentTasks))continue;
+   // No rescatar lotes antiguos por tener parciales: solo se conserva la excepción
+   // del 4 y 5 de diciembre mientras siga pendiente. Al 100% sale inmediatamente.
+   if(pending<=0||!workLotHasDeliveryActivity(currentTasks)||!workLotIsDecemberException(row))continue;
    const patinadores=new Set(Object.entries(users).filter(([username,user])=>user&&user.role==='Patinador'&&currentTasks.some(task=>workLotUserCanTask(user,username,task))).map(([username,user])=>String(user.name||user.nombre||username)));
    activeByLot.set(String(row.id),{row,model,patinadores,startedAt:row.updatedAt||row.createdAt||null,currentTasks});
   }
