@@ -25,7 +25,7 @@ let output = '';
 
 function fixture() {
   const today = new Date().toISOString();
-  const event = { patinador: 'Ana', cantidad: 50, fechaHora: '26/11/2026 08:00', metodo: 'manual', numeroOperacion: 'KK711', turno: 'Día' };
+  const event = { patinador: 'Ana', cantidad: 50, fechaHora: today, metodo: 'manual', numeroOperacion: 'KK711', turno: 'Día' };
   const task = {
     id: 'task-1', standardNKD: true, standardMoto: 'NKD',
     codigoLoteOperacion: 'KK711', ean: '770000000001', producto: 'Referencia de prueba',
@@ -60,7 +60,7 @@ function fixture() {
 function multiFixture() {
   const today = new Date().toISOString();
   const makeTask = (id, model, code, ean, position, skater, target, delivered) => {
-    const event = { patinador: skater, cantidad: delivered, fechaHora: '27/11/2026 08:00', metodo: 'manual', numeroOperacion: code, turno: 'Día' };
+    const event = { patinador: skater, cantidad: delivered, fechaHora: today, metodo: 'manual', numeroOperacion: code, turno: 'Día' };
     return { id, standardNKD: true, standardMoto: model, codigoLoteOperacion: code, ean,
       producto: 'Referencia ' + id, puesto: position, cantidad: target, entregado: delivered,
       estado: delivered >= target ? 'Entregada' : 'En proceso', entregas: [event], entrega: { ...event }, canastasEntregadas: 0 };
