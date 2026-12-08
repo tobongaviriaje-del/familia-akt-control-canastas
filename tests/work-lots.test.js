@@ -83,11 +83,11 @@ test('el endpoint de avance entrega solo el lote vigente por modelo y no altera 
  ]};
  const workLots=[
   {id:'nkd-old',model:'NKD',number:11,codigoLoteOperacion:'NKD-OLD',tasks:[{id:'nkd-historic-1',cantidad:500}]},
-  {id:'nkd-current',model:'NKD',number:12,codigoLoteOperacion:'NKD-CURRENT',tasks:[{id:'nkd-active-1',ean:'770000000001',puesto:'PRE 1',cantidad:100,entregado:20},{id:'nkd-active-2',ean:'770000000002',puesto:'PRE 2',cantidad:100,entregado:0}]},
+  {id:'nkd-current',model:'NKD',number:12,codigoLoteOperacion:'NKD-CURRENT',tasks:[{id:'nkd-active-1',ean:'770000000001',puesto:'PRE 1',cantidad:100,entregado:20,entregas:[{cantidad:20,fechaHora:today}]},{id:'nkd-active-2',ean:'770000000002',puesto:'PRE 2',cantidad:100,entregado:0,entregas:[{cantidad:1,fechaHora:today}]}]},
   {id:'nkd-future-empty',model:'NKD',number:13,codigoLoteOperacion:'NKD-FUTURE',tasks:[{id:'nkd-not-active',cantidad:700}]},
-  {id:'chr-current',model:'CHR',number:4,codigoLoteOperacion:'CHR-CURRENT',tasks:[{id:'chr-active-1',ean:'770000000003',puesto:'PRE 3',cantidad:80,entregado:10}]},
+  {id:'chr-current',model:'CHR',number:4,codigoLoteOperacion:'CHR-CURRENT',tasks:[{id:'chr-active-1',ean:'770000000003',puesto:'PRE 3',cantidad:80,entregado:10,entregas:[{cantidad:10,fechaHora:today}]}]},
   {id:'cr4-historic',model:'CR4 125',number:90,codigoLoteOperacion:'CR4-HIST',tasks:[{id:'cr4-historic-1',cantidad:900}]},
-  {id:'active-CR4 125',model:'CR4 125',number:91,codigoLoteOperacion:'CR4-TODAY',tasks:[{id:'cr4-active-1',cantidad:100,entregado:25}]},
+  {id:'active-CR4 125',model:'CR4 125',number:91,codigoLoteOperacion:'CR4-TODAY',tasks:[{id:'cr4-active-1',cantidad:100,entregado:25,entregas:[{cantidad:25,fechaHora:today}]}]},
   {id:'prepared-nkd',model:'NKD',number:14,codigoLoteOperacion:'NKD-PREP',tasks:[{id:'nkd-prepared',cantidad:200,entregado:0}]},
   {id:'completed-chr',model:'CHR',number:5,codigoLoteOperacion:'CHR-DONE',tasks:[{id:'chr-completed',cantidad:50,entregado:50}]},
   {id:'stale-xrs',model:'XRS-180',number:7,codigoLoteOperacion:'XRS-OLD',tasks:[{id:'xrs-stale',cantidad:100,entregado:30}]}
