@@ -76,10 +76,10 @@ test('el endpoint de avance entrega solo el lote vigente por modelo y no altera 
   patinadorChr:{pass:'ChrTest123',role:'Patinador',name:'Patinador CHR'},
   patinadorCr4:{pass:'Cr4Test123',role:'Patinador',name:'Patinador CR4'}
  },tasks:[
-  {id:'nkd-active-1',standardNKD:true,standardMoto:'NKD',ean:'770000000001',puesto:'PRE 1',cantidad:100,entregado:20},
-  {id:'nkd-active-2',standardNKD:true,standardMoto:'NKD',ean:'770000000002',puesto:'PRE 2',cantidad:100,entregado:0},
-  {id:'chr-active-1',standardNKD:true,standardMoto:'CHR',ean:'770000000003',puesto:'PRE 3',cantidad:80,entregado:10},
-  {id:'cr4-active-1',standardNKD:true,standardMoto:'CR4 125',codigoLoteOperacion:'CR4-TODAY',puesto:'PRE 4',cantidad:100,entregado:25}
+  {id:'nkd-active-1',standardNKD:true,standardMoto:'NKD',ean:'770000000001',puesto:'PRE 1',cantidad:100,entregado:20,entregas:[{cantidad:20,fechaHora:today}]},
+  {id:'nkd-active-2',standardNKD:true,standardMoto:'NKD',ean:'770000000002',puesto:'PRE 2',cantidad:100,entregado:0,entregas:[{cantidad:1,fechaHora:today}]},
+  {id:'chr-active-1',standardNKD:true,standardMoto:'CHR',ean:'770000000003',puesto:'PRE 3',cantidad:80,entregado:10,entregas:[{cantidad:10,fechaHora:today}]},
+  {id:'cr4-active-1',standardNKD:true,standardMoto:'CR4 125',codigoLoteOperacion:'CR4-TODAY',puesto:'PRE 4',cantidad:100,entregado:25,entregas:[{cantidad:25,fechaHora:today}]}
  ]};
  const workLots=[
   {id:'nkd-old',model:'NKD',number:11,codigoLoteOperacion:'NKD-OLD',tasks:[{id:'nkd-historic-1',cantidad:500}]},
