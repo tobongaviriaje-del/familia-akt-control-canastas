@@ -207,6 +207,13 @@ function workLotEventBogotaDate(value){
  if(!local)return '';
  return local[3]+'-'+String(Number(local[2])).padStart(2,'0')+'-'+String(Number(local[1])).padStart(2,'0');
 }
+function workLotHasPositiveProductionOnDate(tasks,date){
+ return (Array.isArray(tasks)?tasks:[]).some(task=>{
+  if(!task||typeof task!=='object')return false;
+  const movements=[...(Array.isArray(task.entregas)?task.entregas:[]),...(task.entrega&&typeof task.entrega==='object'?[task.entrega]:[]),...(Array.isArray(task.confirmacionesCanastas)?task.confirmacionesCanastas:[])];
+  return movements.some(event=>event&&typeof event==='object'&&Math.max(0,workLotNumber(event.cantidad??event.unidades??event.canastas))>0&&workLotEventBogotaDate(event.fechaHora||event.timestamp||event.createdAt)===date);
+ });
+}
 function workLotWorkedOnDecemberException(tasks){
  // La excepción depende de movimientos reales de producción hechos el 4 o 5,
  // no de cuándo se creó o editó el registro del lote.
@@ -553,11 +560,18 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
    const source=Array.isArray(row&&row.tasks)?row.tasks:[];
    const rowCodes=new Set([row&&row.codigoLoteOperacion,...source.map(task=>task&&(task.codigoLoteOperacion||task.loteCodigo||task.codigoLote))].map(value=>String(value||'').trim().toUpperCase()).filter(Boolean));
    const codeMatches=[...activeCodesByModel.entries()].filter(([,codes])=>[...rowCodes].some(code=>codes.has(code))).map(([model])=>model);
-   if(codeMatches.length===1)return codeMatches[0];
-   if(codeMatches.length>1)return activeModels.has(workLotModel(row&&row.model))?workLotModel(row.model):'';
    const refs=new Set(source.map(task=>{const ean=String(task&&task.ean||'').trim().toUpperCase().replace(/\\s+/g,''),position=workLotPosition(task&&task.puesto);return ean&&position?ean+'|'+position:'';}).filter(Boolean));
    const refMatches=[...activeRefsByModel.entries()].filter(([,activeRefs])=>[...refs].some(ref=>activeRefs.has(ref))).map(([model])=>model);
+   // Si código y referencias están disponibles, deben apuntar al mismo modelo.
+   // Cuando el código se repite entre modelos, las referencias activas desempatan.
+   if(codeMatches.length&&refMatches.length){
+    const intersection=codeMatches.filter(model=>refMatches.includes(model));
+    if(intersection.length===1)return intersection[0];
+    if(intersection.length!==1)return '';
+   }
+   if(codeMatches.length===1)return codeMatches[0];
    if(refMatches.length===1)return refMatches[0];
+   if(codeMatches.length>1||refMatches.length>1)return '';
    const stored=workLotModel(row&&row.model);
    return activeModels.has(stored)?stored:'';
   };
@@ -593,10 +607,10 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
    if(!currentTasks.length)continue;
    const pending=currentTasks.reduce((sum,task)=>sum+Math.max(0,workLotTarget(task)-workLotNumber(task&&task.entregado)),0);
    if(pending<=0)continue;
-   const startedToday=!!selection.startedAt&&workLotBogotaDate(selection.startedAt)===today;
-   // Una selección explícita de hoy activa el lote vigente. Las selecciones antiguas
-   // no mantienen lotes parciales visibles; se conserva la excepción del 4 y 5 de diciembre.
-   if(!startedToday&&!workLotWorkedOnDecemberException(currentTasks))continue;
+   const workedToday=workLotHasPositiveProductionOnDate(currentTasks,today);
+   // La fecha de selección no basta: debe existir movimiento positivo real hoy,
+   // o aplicar la excepción de producción del 4/5 de diciembre.
+   if(!workedToday&&!workLotWorkedOnDecemberException(currentTasks))continue;
    const lotId=String(row.id);
    if(!activeByLot.has(lotId))activeByLot.set(lotId,{row,model,patinadores:new Set(),startedAt:selection.startedAt||selection.updatedAt||null,currentTasks});
    const entry=activeByLot.get(lotId);
@@ -612,9 +626,10 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
    const currentTasks=currentTasksForRow(row,model);
    if(!currentTasks.length)continue;
    const pending=currentTasks.reduce((sum,task)=>sum+Math.max(0,workLotTarget(task)-workLotNumber(task&&task.entregado)),0);
-   // No rescatar lotes antiguos por tener parciales: solo se conserva la excepción
-   // del 4 y 5 de diciembre mientras siga pendiente. Al 100% sale inmediatamente.
-   if(pending<=0||!workLotWorkedOnDecemberException(currentTasks))continue;
+   // Mostrar trabajo real registrado hoy aunque no exista selección persistida;
+   // los históricos solo se conservan por la excepción del 4/5 mientras sigan pendientes.
+   const workedToday=workLotHasPositiveProductionOnDate(currentTasks,today);
+   if(pending<=0||(!workedToday&&!workLotWorkedOnDecemberException(currentTasks)))continue;
    const patinadores=new Set(Object.entries(users).filter(([username,user])=>user&&user.role==='Patinador'&&currentTasks.some(task=>workLotUserCanTask(user,username,task))).map(([username,user])=>String(user.name||user.nombre||username)));
    activeByLot.set(String(row.id),{row,model,patinadores,startedAt:row.updatedAt||row.createdAt||null,currentTasks});
   }
