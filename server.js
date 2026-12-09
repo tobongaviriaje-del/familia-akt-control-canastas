@@ -550,7 +550,7 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
    const source=Array.isArray(row&&row.tasks)?row.tasks:[];
    const rowCodes=new Set([row&&row.codigoLoteOperacion,...source.map(task=>task&&(task.codigoLoteOperacion||task.loteCodigo||task.codigoLote))].map(value=>String(value||'').trim().toUpperCase()).filter(Boolean));
    const codeMatches=[...activeCodesByModel.entries()].filter(([,codes])=>[...rowCodes].some(code=>codes.has(code))).map(([model])=>model);
-   const refs=new Set(source.map(task=>{const ean=String(task&&task.ean||'').trim().toUpperCase().replace(/\\s+/g,''),position=workLotPosition(task&&task.puesto);return ean&&position?ean+'|'+position:'';}).filter(Boolean));
+   const refs=new Set(source.map(task=>{const ean=String(task&&task.ean||'').trim().toUpperCase().replace(/\s+/g,''),position=workLotPosition(task&&task.puesto);return ean&&position?ean+'|'+position:'';}).filter(Boolean));
    const refMatches=[...activeRefsByModel.entries()].filter(([,activeRefs])=>[...refs].some(ref=>activeRefs.has(ref))).map(([model])=>model);
    // Si código y referencias están disponibles, deben apuntar al mismo modelo.
    // Cuando el código se repite entre modelos, las referencias activas desempatan.
@@ -572,7 +572,7 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
    const rowCodeMatch=!!rowCode&&activeCodes.has(rowCode);
    const matchesActiveTask=task=>{
     const code=String(task&&(task.codigoLoteOperacion||task.loteCodigo||task.codigoLote)||'').trim().toUpperCase();
-    const ean=String(task&&task.ean||'').trim().toUpperCase().replace(/\\s+/g,'');
+    const ean=String(task&&task.ean||'').trim().toUpperCase().replace(/\s+/g,'');
     const position=workLotPosition(task&&task.puesto),ref=ean&&position?ean+'|'+position:'';
     const codeMatch=!!code&&activeCodes.has(code),refMatch=!!ref&&activeRefs.has(ref);
     // Si la referencia está identificada, también debe pertenecer al modelo resuelto.
@@ -1074,7 +1074,7 @@ if(p==='/api/assistant/production-summary'&&req.method==='GET'){
    activeModels.add(model);
    const code=String(task.codigoLoteOperacion||task.loteCodigo||task.codigoLote||'').trim().toUpperCase();
    if(code){if(!activeCodesByModel.has(model))activeCodesByModel.set(model,new Set());activeCodesByModel.get(model).add(code);}
-   const ean=String(task.ean||'').trim().toUpperCase().replace(/\\s+/g,'');
+   const ean=String(task.ean||'').trim().toUpperCase().replace(/\s+/g,'');
    const position=workLotPosition(task.puesto);
    if(ean&&position){if(!activeRefsByModel.has(model))activeRefsByModel.set(model,new Set());activeRefsByModel.get(model).add(ean+'|'+position);}
   }
@@ -1094,7 +1094,7 @@ if(p==='/api/assistant/production-summary'&&req.method==='GET'){
     }
    }else if(activeRefs.size){
     matchingTasks=tasks.filter(task=>{
-     const ean=String(task&&task.ean||'').trim().toUpperCase().replace(/\\s+/g,''),position=workLotPosition(task&&task.puesto);
+     const ean=String(task&&task.ean||'').trim().toUpperCase().replace(/\s+/g,''),position=workLotPosition(task&&task.puesto);
      return !!(ean&&position&&activeRefs.has(ean+'|'+position));
     });
    }
