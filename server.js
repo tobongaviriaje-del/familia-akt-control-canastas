@@ -555,6 +555,20 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
    if(ean&&position){if(!activeRefsByModel.has(model))activeRefsByModel.set(model,new Set());activeRefsByModel.get(model).add(ean+'|'+position);}
   }
   const today=workLotBogotaDate(new Date().toISOString());
+  // Resolver el modelo por el código de operación y las referencias activas,
+  // no confiar ciegamente en row.model: un lote puede haber quedado guardado bajo otro modelo.
+  const resolveActiveModelForRow=row=>{
+   const source=Array.isArray(row&&row.tasks)?row.tasks:[];
+   const rowCodes=new Set([row&&row.codigoLoteOperacion,...source.map(task=>task&&(task.codigoLoteOperacion||task.loteCodigo||task.codigoLote))].map(value=>String(value||'').trim().toUpperCase()).filter(Boolean));
+   const codeMatches=[...activeCodesByModel.entries()].filter(([,codes])=>[...rowCodes].some(code=>codes.has(code))).map(([model])=>model);
+   if(codeMatches.length===1)return codeMatches[0];
+   if(codeMatches.length>1)return activeModels.has(workLotModel(row&&row.model))?workLotModel(row.model):'';
+   const refs=new Set(source.map(task=>{const ean=String(task&&task.ean||'').trim().toUpperCase().replace(/\\s+/g,''),position=workLotPosition(task&&task.puesto);return ean&&position?ean+'|'+position:'';}).filter(Boolean));
+   const refMatches=[...activeRefsByModel.entries()].filter(([,activeRefs])=>[...refs].some(ref=>activeRefs.has(ref))).map(([model])=>model);
+   if(refMatches.length===1)return refMatches[0];
+   const stored=workLotModel(row&&row.model);
+   return activeModels.has(stored)?stored:'';
+  };
   const currentTasksForRow=(row,model)=>{
    const source=Array.isArray(row&&row.tasks)?row.tasks:[];
    const activeCodes=activeCodesByModel.get(model)||new Set(),activeRefs=activeRefsByModel.get(model)||new Set();
@@ -575,12 +589,14 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
    if(!selection||!selection.lotId)continue;
    const split=selectionKey.lastIndexOf('|');
    if(split<=0)continue;
-   const actorKey=workLotNorm(selectionKey.slice(0,split)),model=workLotModel(selectionKey.slice(split+1));
-   if(!actorKey||!activeModels.has(model))continue;
+   const actorKey=workLotNorm(selectionKey.slice(0,split));
+   if(!actorKey)continue;
    const username=Object.keys(users).find(key=>workLotNorm(key)===actorKey),patinador=username&&users[username];
    if(!patinador||patinador.role!=='Patinador')continue;
-   const row=savedLots.find(candidate=>candidate&&workLotModel(candidate.model)===model&&String(candidate.id)===String(selection.lotId));
+   const row=savedLots.find(candidate=>candidate&&String(candidate.id)===String(selection.lotId));
    if(!row||!Array.isArray(row.tasks)||!row.tasks.length)continue;
+   const model=resolveActiveModelForRow(row);
+   if(!model)continue;
    const currentTasks=currentTasksForRow(row,model);
    if(!currentTasks.length)continue;
    const pending=currentTasks.reduce((sum,task)=>sum+Math.max(0,workLotTarget(task)-workLotNumber(task&&task.entregado)),0);
@@ -599,8 +615,8 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
   // Así se conserva la continuidad entre jornadas sin mostrar selecciones viejas sin actividad.
   for(const row of savedLots){
    if(!row||!row.id||activeByLot.has(String(row.id)))continue;
-   const model=workLotModel(row.model);
-   if(!activeModels.has(model))continue;
+   const model=resolveActiveModelForRow(row);
+   if(!model)continue;
    const currentTasks=currentTasksForRow(row,model);
    if(!currentTasks.length)continue;
    const pending=currentTasks.reduce((sum,task)=>sum+Math.max(0,workLotTarget(task)-workLotNumber(task&&task.entregado)),0);
