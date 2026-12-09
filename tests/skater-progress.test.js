@@ -90,7 +90,7 @@ test('el comparativo consulta los lotes reales del servidor y no depende solo de
   assert.match(html, /Entrega por patinador/);
   assert.match(server, /if\(p==='\/api\/admin\/work-lots\/progress'&&req\.method==='GET'\)/);
   assert.match(server, /source:'patinador-selections\+work-lots',lots/);
-  assert.match(server, /if\(!startedToday&&\(!workLotWorkedOnDecemberException\(currentTasks\)\)\)continue/);
+  assert.match(server, /if\(!startedToday&&!workLotWorkedOnDecemberException\(currentTasks\)\)continue/);
   assert.match(server, /rememberWorkLotSelection\(actor,model,selected,true\)/);
 });
 
@@ -232,7 +232,7 @@ test('encabezado, acceso, favicon y PWA comparten la misma versión del emblema'
   assert.ok(html.includes('class="loginLogo" src="/familia-akt-logo.svg?v=19"'));
   assert.ok(html.includes('rel="icon" href="/familia-akt-logo.svg?v=19"'));
   assert.ok(html.includes('rel="apple-touch-icon" href="/familia-akt-logo.svg?v=19"'));
-  assert.ok(sw.includes("CACHE='familia-akt-v88'"));
+  assert.ok(sw.includes("CACHE='familia-akt-v89'"));
   assert.ok(sw.includes('/familia-akt-logo.svg?v=19'));
   assert.equal(manifest.icons[0].src, '/familia-akt-logo.svg?v=19');
   const logo = fs.readFileSync(path.join(__dirname, '../public/familia-akt-logo.svg'), 'utf8');
