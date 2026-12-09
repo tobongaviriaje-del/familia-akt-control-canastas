@@ -247,8 +247,8 @@ test('encabezado, acceso, favicon y PWA comparten la misma versión del emblema'
 test('los lotes del Supervisor aparecen plegados y se despliegan al tocar su encabezado', () => {
   assert.match(html, /<details class="akt-active-lot"><summary class="akt-lot-summary">/);
   assert.match(html, /<div class="akt-lot-details"><div class="akt-role-row"><span>Avance del lote<\/span>/);
-  assert.match(html, /\.akt-active-lot summary\{list-style:none;cursor:pointer/);
-  assert.match(html, /\.akt-active-lot\[open\] \.akt-lot-toggle/);
+  assert.match(html, /#appView\.cc-supervisor-view \.akt-active-lot summary\{list-style:none;cursor:pointer/);
+  assert.match(html, /#appView\.cc-supervisor-view \.akt-active-lot\[open\] \.akt-lot-toggle/);
   assert.ok(!html.includes('<details class="akt-active-lot" open'));
 });
 
