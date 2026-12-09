@@ -232,7 +232,7 @@ test('encabezado, acceso, favicon y PWA comparten la misma versión del emblema'
   assert.ok(html.includes('class="loginLogo" src="/familia-akt-logo.svg?v=19"'));
   assert.ok(html.includes('rel="icon" href="/familia-akt-logo.svg?v=19"'));
   assert.ok(html.includes('rel="apple-touch-icon" href="/familia-akt-logo.svg?v=19"'));
-  assert.ok(sw.includes("CACHE='familia-akt-v90'"));
+  assert.ok(sw.includes("CACHE='familia-akt-v91'"));
   assert.ok(sw.includes('/familia-akt-logo.svg?v=19'));
   assert.equal(manifest.icons[0].src, '/familia-akt-logo.svg?v=19');
   const logo = fs.readFileSync(path.join(__dirname, '../public/familia-akt-logo.svg'), 'utf8');
@@ -252,11 +252,14 @@ test('los lotes del Supervisor aparecen plegados y se despliegan al tocar su enc
   assert.ok(!html.includes('<details class="akt-active-lot" open'));
 });
 
-test('el Supervisor dispone de un filtro funcional por modelo sin exponer herramientas administrativas', () => {
+test('el Supervisor dispone de un filtro funcional por lote individual sin exponer herramientas administrativas', () => {
   assert.match(html, /function toggleFiltroLotesSupervisor\(\)/);
   assert.match(html, /function cambiarFiltroModeloSupervisor\(value\)/);
   assert.ok(html.includes(`aria-expanded="'+supervisorLotFilterOpen+'"`));
-  assert.match(html, /Filtrar por modelo/);
+  assert.match(html, /Filtrar por lote/);
   assert.match(html, /const visibleLots=skaterWorkLotProgress\.filter/);
+  assert.match(html, /const lotFilterKey=lot=>String\(lot\.id/);
+  assert.match(html, /Todos los lotes/);
+  assert.match(html, /lot\.code\?String\(lot\.code\)/);
   assert.match(html, /#appView\.cc-supervisor-view \.akt-supervisor-filter/);
 });
