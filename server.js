@@ -207,14 +207,6 @@ function workLotEventBogotaDate(value){
  if(!local)return '';
  return local[3]+'-'+String(Number(local[2])).padStart(2,'0')+'-'+String(Number(local[1])).padStart(2,'0');
 }
-function workLotWorkedOnDate(tasks,date){
- if(!date)return false;
- return (Array.isArray(tasks)?tasks:[]).some(task=>{
-  if(!task||typeof task!=='object')return false;
-  const movements=[...(Array.isArray(task.entregas)?task.entregas:[]),...(task.entrega&&typeof task.entrega==='object'?[task.entrega]:[]),...(Array.isArray(task.confirmacionesCanastas)?task.confirmacionesCanastas:[])];
-  return movements.some(event=>event&&typeof event==='object'&&Math.max(0,workLotNumber(event.cantidad??event.unidades??event.canastas))>0&&workLotEventBogotaDate(event.fechaHora||event.timestamp||event.createdAt)===date);
- });
-}
 function workLotWorkedOnDecemberException(tasks){
  // La excepción depende de movimientos reales de producción hechos el 4 o 5,
  // no de cuándo se creó o editó el registro del lote.
@@ -601,10 +593,10 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
    if(!currentTasks.length)continue;
    const pending=currentTasks.reduce((sum,task)=>sum+Math.max(0,workLotTarget(task)-workLotNumber(task&&task.entregado)),0);
    if(pending<=0)continue;
-   const workedToday=workLotWorkedOnDate(currentTasks,today);
-   // La selección por sí sola no activa un lote: debe existir producción registrada hoy.
-   // La excepción conserva los lotes trabajados el 4 o 5 de diciembre mientras sigan pendientes.
-   if(!workedToday&&!workLotWorkedOnDecemberException(currentTasks))continue;
+   const startedToday=!!selection.startedAt&&workLotBogotaDate(selection.startedAt)===today;
+   // Una selección explícita de hoy activa el lote vigente. Las selecciones antiguas
+   // no mantienen lotes parciales visibles; se conserva la excepción del 4 y 5 de diciembre.
+   if(!startedToday&&!workLotWorkedOnDecemberException(currentTasks))continue;
    const lotId=String(row.id);
    if(!activeByLot.has(lotId))activeByLot.set(lotId,{row,model,patinadores:new Set(),startedAt:selection.startedAt||selection.updatedAt||null,currentTasks});
    const entry=activeByLot.get(lotId);
