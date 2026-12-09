@@ -64,6 +64,7 @@ test('bloquea la corrección KK809 completa si alguna referencia supera 270 entr
 
 
 test('el endpoint de avance entrega solo el lote vigente por modelo y no altera el estado al consultar',async t=>{
+ const today=new Date().toISOString();
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'akt-progress-current-lots-'));const dataDir=path.join(temp,'data');fs.mkdirSync(dataDir,{recursive:true});fs.mkdirSync(path.join(temp,'public'));
  fs.copyFileSync(path.join(repoRoot,'server.js'),path.join(temp,'server.js'));
  const state={users:{
@@ -94,7 +95,6 @@ test('el endpoint de avance entrega solo el lote vigente por modelo y no altera 
  ];
  fs.writeFileSync(path.join(dataDir,'state.json'),JSON.stringify(state));
  fs.writeFileSync(path.join(dataDir,'work-lots.json'),JSON.stringify(workLots));
- const today=new Date().toISOString();
  fs.writeFileSync(path.join(dataDir,'work-lot-selections.json'),JSON.stringify({
   'patinadornkd|NKD':{lotId:'nkd-current',updatedAt:today,startedAt:today},
   'patinadorchr|CHR':{lotId:'chr-current',updatedAt:today,startedAt:today},
