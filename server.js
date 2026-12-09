@@ -578,6 +578,8 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
   const currentTasksForRow=(row,model)=>{
    const source=Array.isArray(row&&row.tasks)?row.tasks:[];
    const activeCodes=activeCodesByModel.get(model)||new Set(),activeRefs=activeRefsByModel.get(model)||new Set();
+   const rowCode=String(row&&row.codigoLoteOperacion||'').trim().toUpperCase();
+   const rowCodeMatch=!!rowCode&&activeCodes.has(rowCode);
    const matchesActiveTask=task=>{
     const code=String(task&&(task.codigoLoteOperacion||task.loteCodigo||task.codigoLote)||'').trim().toUpperCase();
     const ean=String(task&&task.ean||'').trim().toUpperCase().replace(/\\s+/g,'');
@@ -585,7 +587,7 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
     const codeMatch=!!code&&activeCodes.has(code),refMatch=!!ref&&activeRefs.has(ref);
     // Si la referencia está identificada, también debe pertenecer al modelo resuelto.
     if(ref&&activeRefs.size)return refMatch&&(!code||codeMatch);
-    return codeMatch;
+    return code?codeMatch:rowCodeMatch;
    };
    return source.filter(matchesActiveTask);
   };
