@@ -578,18 +578,16 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
   const currentTasksForRow=(row,model)=>{
    const source=Array.isArray(row&&row.tasks)?row.tasks:[];
    const activeCodes=activeCodesByModel.get(model)||new Set(),activeRefs=activeRefsByModel.get(model)||new Set();
-   const rowCode=String(row&&row.codigoLoteOperacion||'').trim().toUpperCase();
-   if(activeCodes.size){
-    const rowTaskCodes=new Set(source.map(task=>String(task&&(task.codigoLoteOperacion||task.loteCodigo||task.codigoLote)||'').trim().toUpperCase()).filter(Boolean));
-    const matchingCodes=new Set([...rowTaskCodes].filter(code=>activeCodes.has(code)));
-    if(rowCode&&activeCodes.has(rowCode))return source.filter(task=>{const code=String(task&&(task.codigoLoteOperacion||task.loteCodigo||task.codigoLote)||'').trim().toUpperCase();return !code||activeCodes.has(code);});
-    if(matchingCodes.size)return source.filter(task=>matchingCodes.has(String(task&&(task.codigoLoteOperacion||task.loteCodigo||task.codigoLote)||'').trim().toUpperCase()));
-    return [];
-   }
-   return source.filter(task=>{
-    const ean=String(task&&task.ean||'').trim().toUpperCase().replace(/\s+/g,''),position=workLotPosition(task&&task.puesto);
-    return !!(ean&&position&&activeRefs.has(ean+'|'+position));
-   });
+   const matchesActiveTask=task=>{
+    const code=String(task&&(task.codigoLoteOperacion||task.loteCodigo||task.codigoLote)||'').trim().toUpperCase();
+    const ean=String(task&&task.ean||'').trim().toUpperCase().replace(/\\s+/g,'');
+    const position=workLotPosition(task&&task.puesto),ref=ean&&position?ean+'|'+position:'';
+    const codeMatch=!!code&&activeCodes.has(code),refMatch=!!ref&&activeRefs.has(ref);
+    // Si la referencia está identificada, también debe pertenecer al modelo resuelto.
+    if(ref&&activeRefs.size)return refMatch&&(!code||codeMatch);
+    return codeMatch;
+   };
+   return source.filter(matchesActiveTask);
   };
   for(const [selectionKey,selection] of Object.entries(selections)){
    if(!selection||!selection.lotId)continue;
