@@ -252,11 +252,14 @@ test('los lotes del Supervisor aparecen plegados y se despliegan al tocar su enc
   assert.ok(!html.includes('<details class="akt-active-lot" open'));
 });
 
-test('el Supervisor dispone de un filtro funcional por modelo sin exponer herramientas administrativas', () => {
+test('el Supervisor dispone de un filtro funcional por lote individual sin exponer herramientas administrativas', () => {
   assert.match(html, /function toggleFiltroLotesSupervisor\(\)/);
   assert.match(html, /function cambiarFiltroModeloSupervisor\(value\)/);
   assert.ok(html.includes(`aria-expanded="'+supervisorLotFilterOpen+'"`));
-  assert.match(html, /Filtrar por modelo/);
+  assert.match(html, /Filtrar por lote/);
   assert.match(html, /const visibleLots=skaterWorkLotProgress\.filter/);
+  assert.match(html, /const lotFilterKey=lot=>String\(lot\.id/);
+  assert.match(html, /Todos los lotes/);
+  assert.match(html, /lot\.code\?String\(lot\.code\)/);
   assert.match(html, /#appView\.cc-supervisor-view \.akt-supervisor-filter/);
 });
