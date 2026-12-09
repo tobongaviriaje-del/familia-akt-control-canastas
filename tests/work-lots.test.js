@@ -21,7 +21,7 @@ test('el código de operación pertenece al lote seleccionado y es visible para 
  const login2=await request(baseUrl,'/api/login',{method:'POST',body:{username:'patinador2',password:'TestDia123'}});assert.equal(login2.status,200);const token2=login2.data.token;
  const initial=await request(baseUrl,'/api/work-lots?model=CHR&username=patinador1',{token:token1});assert.equal(initial.status,200);assert.equal(initial.data.lot.codigoLoteOperacion,'');const first=initial.data.lot;
  const adminLogin=await request(baseUrl,'/api/login',{method:'POST',body:{username:'admin',password:'AdminTest123'}});assert.equal(adminLogin.status,200);const beforeStart=await request(baseUrl,'/api/admin/work-lots/progress',{token:adminLogin.data.token});assert.equal(beforeStart.status,200);assert.equal(beforeStart.data.lots.length,0,'abrir el lote no debe marcarlo como iniciado');
- const started=await request(baseUrl,'/api/work-lots',{token:token1,method:'POST',body:{action:'select',username:'patinador1',model:'CHR',lotId:first.id}});assert.equal(started.status,200);const afterStart=await request(baseUrl,'/api/admin/work-lots/progress',{token:adminLogin.data.token});assert.equal(afterStart.status,200);assert.equal(afterStart.data.lots.length,1,'seleccionar explícitamente el lote debe hacerlo aparecer en Inteligencia');assert.equal(afterStart.data.lots[0].active,true);assert.equal(afterStart.data.lots[0].activePatinadores[0],'Patinador Uno');
+ const started=await request(baseUrl,'/api/work-lots',{token:token1,method:'POST',body:{action:'select',username:'patinador1',model:'CHR',lotId:first.id}});assert.equal(started.status,200);const afterStart=await request(baseUrl,'/api/admin/work-lots/progress',{token:adminLogin.data.token});assert.equal(afterStart.status,200);assert.equal(afterStart.data.lots.length,0,'seleccionar un lote sin registrar producción real no debe hacerlo aparecer en Inteligencia');
  const saved=await request(baseUrl,'/api/work-lots',{token:token1,method:'POST',body:{action:'set-code',username:'patinador1',model:'CHR',lotId:first.id,version:first.updatedAt,code:'KK764A'}});assert.equal(saved.status,200,JSON.stringify(saved.data));assert.equal(saved.data.lot.codigoLoteOperacion,'KK764A');
  const visible=await request(baseUrl,'/api/work-lots?model=CHR&username=patinador2',{token:token2});assert.equal(visible.status,200);assert.equal(visible.data.lot.codigoLoteOperacion,'KK764A');
  const next=await request(baseUrl,'/api/work-lots',{token:token1,method:'POST',body:{action:'next',username:'patinador1',model:'CHR',lotId:first.id}});assert.equal(next.status,200);assert.equal(next.data.lot.number,2);assert.equal(next.data.lot.codigoLoteOperacion,'');assert.equal(next.data.tasks[0].codigoLoteOperacion,undefined,'el código del lote anterior no debe copiarse a las tareas del siguiente lote');
@@ -64,6 +64,7 @@ test('bloquea la corrección KK809 completa si alguna referencia supera 270 entr
 
 
 test('el endpoint de avance entrega solo el lote vigente por modelo y no altera el estado al consultar',async t=>{
+ const today=new Date().toISOString();
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'akt-progress-current-lots-'));const dataDir=path.join(temp,'data');fs.mkdirSync(dataDir,{recursive:true});fs.mkdirSync(path.join(temp,'public'));
  fs.copyFileSync(path.join(repoRoot,'server.js'),path.join(temp,'server.js'));
  const state={users:{
@@ -76,25 +77,24 @@ test('el endpoint de avance entrega solo el lote vigente por modelo y no altera 
   patinadorChr:{pass:'ChrTest123',role:'Patinador',name:'Patinador CHR'},
   patinadorCr4:{pass:'Cr4Test123',role:'Patinador',name:'Patinador CR4'}
  },tasks:[
-  {id:'nkd-active-1',standardNKD:true,standardMoto:'NKD',ean:'770000000001',puesto:'PRE 1',cantidad:100,entregado:20},
-  {id:'nkd-active-2',standardNKD:true,standardMoto:'NKD',ean:'770000000002',puesto:'PRE 2',cantidad:100,entregado:0},
-  {id:'chr-active-1',standardNKD:true,standardMoto:'CHR',ean:'770000000003',puesto:'PRE 3',cantidad:80,entregado:10},
-  {id:'cr4-active-1',standardNKD:true,standardMoto:'CR4 125',codigoLoteOperacion:'CR4-TODAY',puesto:'PRE 4',cantidad:100,entregado:25}
+  {id:'nkd-active-1',standardNKD:true,standardMoto:'NKD',ean:'770000000001',puesto:'PRE 1',cantidad:100,entregado:20,entregas:[{cantidad:20,fechaHora:today}]},
+  {id:'nkd-active-2',standardNKD:true,standardMoto:'NKD',ean:'770000000002',puesto:'PRE 2',cantidad:100,entregado:0,entregas:[{cantidad:1,fechaHora:today}]},
+  {id:'chr-active-1',standardNKD:true,standardMoto:'CHR',ean:'770000000003',puesto:'PRE 3',cantidad:80,entregado:10,entregas:[{cantidad:10,fechaHora:today}]},
+  {id:'cr4-active-1',standardNKD:true,standardMoto:'CR4 125',codigoLoteOperacion:'CR4-TODAY',puesto:'PRE 4',cantidad:100,entregado:25,entregas:[{cantidad:25,fechaHora:today}]}
  ]};
  const workLots=[
   {id:'nkd-old',model:'NKD',number:11,codigoLoteOperacion:'NKD-OLD',tasks:[{id:'nkd-historic-1',cantidad:500}]},
-  {id:'nkd-current',model:'NKD',number:12,codigoLoteOperacion:'NKD-CURRENT',tasks:[{id:'nkd-active-1',ean:'770000000001',puesto:'PRE 1',cantidad:100,entregado:20},{id:'nkd-active-2',ean:'770000000002',puesto:'PRE 2',cantidad:100,entregado:0}]},
+  {id:'nkd-current',model:'NKD',number:12,codigoLoteOperacion:'NKD-CURRENT',tasks:[{id:'nkd-active-1',ean:'770000000001',puesto:'PRE 1',cantidad:100,entregado:20,entregas:[{cantidad:20,fechaHora:today}]},{id:'nkd-active-2',ean:'770000000002',puesto:'PRE 2',cantidad:100,entregado:0,entregas:[{cantidad:1,fechaHora:today}]}]},
   {id:'nkd-future-empty',model:'NKD',number:13,codigoLoteOperacion:'NKD-FUTURE',tasks:[{id:'nkd-not-active',cantidad:700}]},
-  {id:'chr-current',model:'CHR',number:4,codigoLoteOperacion:'CHR-CURRENT',tasks:[{id:'chr-active-1',ean:'770000000003',puesto:'PRE 3',cantidad:80,entregado:10}]},
+  {id:'chr-current',model:'CHR',number:4,codigoLoteOperacion:'CHR-CURRENT',tasks:[{id:'chr-active-1',ean:'770000000003',puesto:'PRE 3',cantidad:80,entregado:10,entregas:[{cantidad:10,fechaHora:today}]}]},
   {id:'cr4-historic',model:'CR4 125',number:90,codigoLoteOperacion:'CR4-HIST',tasks:[{id:'cr4-historic-1',cantidad:900}]},
-  {id:'active-CR4 125',model:'CR4 125',number:91,codigoLoteOperacion:'CR4-TODAY',tasks:[{id:'cr4-active-1',cantidad:100,entregado:25}]},
+  {id:'active-CR4 125',model:'CR4 125',number:91,codigoLoteOperacion:'CR4-TODAY',tasks:[{id:'cr4-active-1',cantidad:100,entregado:25,entregas:[{cantidad:25,fechaHora:today}]}]},
   {id:'prepared-nkd',model:'NKD',number:14,codigoLoteOperacion:'NKD-PREP',tasks:[{id:'nkd-prepared',cantidad:200,entregado:0}]},
   {id:'completed-chr',model:'CHR',number:5,codigoLoteOperacion:'CHR-DONE',tasks:[{id:'chr-completed',cantidad:50,entregado:50}]},
   {id:'stale-xrs',model:'XRS-180',number:7,codigoLoteOperacion:'XRS-OLD',tasks:[{id:'xrs-stale',cantidad:100,entregado:30}]}
  ];
  fs.writeFileSync(path.join(dataDir,'state.json'),JSON.stringify(state));
  fs.writeFileSync(path.join(dataDir,'work-lots.json'),JSON.stringify(workLots));
- const today=new Date().toISOString();
  fs.writeFileSync(path.join(dataDir,'work-lot-selections.json'),JSON.stringify({
   'patinadornkd|NKD':{lotId:'nkd-current',updatedAt:today,startedAt:today},
   'patinadorchr|CHR':{lotId:'chr-current',updatedAt:today,startedAt:today},

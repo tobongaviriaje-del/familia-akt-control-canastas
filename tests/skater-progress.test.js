@@ -90,7 +90,7 @@ test('el comparativo consulta los lotes reales del servidor y no depende solo de
   assert.match(html, /Entrega por patinador/);
   assert.match(server, /if\(p==='\/api\/admin\/work-lots\/progress'&&req\.method==='GET'\)/);
   assert.match(server, /source:'patinador-selections\+work-lots',lots/);
-  assert.match(server, /if\(!startedToday&&\(!workLotWorkedOnDecemberException\(currentTasks\)\)\)continue/);
+  assert.match(server, /if\(!workedToday&&!workLotWorkedOnDecemberException\(currentTasks\)\)continue/);
   assert.match(server, /rememberWorkLotSelection\(actor,model,selected,true\)/);
 });
 
@@ -232,7 +232,7 @@ test('encabezado, acceso, favicon y PWA comparten la misma versión del emblema'
   assert.ok(html.includes('class="loginLogo" src="/familia-akt-logo.svg?v=19"'));
   assert.ok(html.includes('rel="icon" href="/familia-akt-logo.svg?v=19"'));
   assert.ok(html.includes('rel="apple-touch-icon" href="/familia-akt-logo.svg?v=19"'));
-  assert.ok(sw.includes("CACHE='familia-akt-v88'"));
+  assert.ok(sw.includes("CACHE='familia-akt-v90'"));
   assert.ok(sw.includes('/familia-akt-logo.svg?v=19'));
   assert.equal(manifest.icons[0].src, '/familia-akt-logo.svg?v=19');
   const logo = fs.readFileSync(path.join(__dirname, '../public/familia-akt-logo.svg'), 'utf8');
@@ -242,6 +242,14 @@ test('encabezado, acceso, favicon y PWA comparten la misma versión del emblema'
   assert.ok(logo.includes('CONTROL DE CANASTAS'));
   assert.ok(logo.includes('<circle') && logo.includes('<path'));
   assert.ok(!logo.includes('data:image/jpeg;base64,'));
+});
+
+test('los lotes del Supervisor aparecen plegados y se despliegan al tocar su encabezado', () => {
+  assert.match(html, /<details class="akt-active-lot"><summary class="akt-lot-summary">/);
+  assert.match(html, /<div class="akt-lot-details"><div class="akt-role-row"><span>Avance del lote<\/span>/);
+  assert.match(html, /#appView\.cc-supervisor-view \.akt-active-lot summary\{list-style:none;cursor:pointer/);
+  assert.match(html, /#appView\.cc-supervisor-view \.akt-active-lot\[open\] \.akt-lot-toggle/);
+  assert.ok(!html.includes('<details class="akt-active-lot" open'));
 });
 
 test('el Supervisor dispone de un filtro funcional por modelo sin exponer herramientas administrativas', () => {
