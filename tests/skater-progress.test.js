@@ -90,7 +90,7 @@ test('el comparativo consulta los lotes reales del servidor y no depende solo de
   assert.match(html, /Entrega por patinador/);
   assert.match(server, /if\(p==='\/api\/admin\/work-lots\/progress'&&req\.method==='GET'\)/);
   assert.match(server, /source:'patinador-selections\+work-lots',lots/);
-  assert.match(server, /if\(!workedToday&&!workLotWorkedOnDecemberException\(currentTasks\)\)continue/);
+  assert.match(server, /if\(!workedToday\)continue/);
   assert.match(server, /rememberWorkLotSelection\(actor,model,selected,true\)/);
 });
 
