@@ -26,6 +26,10 @@
 #appView.cc-supervisor-view .akt-supervisor-filter label{flex:1 1 180px;margin:0;color:#34445b}
 #appView.cc-supervisor-view .akt-supervisor-filter select{margin:0;min-width:180px;flex:2 1 220px}
 @media(max-width:520px){#appView.cc-supervisor-view .akt-supervisor-actions{width:100%;justify-content:stretch}#appView.cc-supervisor-view .akt-supervisor-actions button{flex:1}#appView.cc-supervisor-view .akt-supervisor-filter button{width:100%}}
+#appView.cc-supervisor-view .akt-active-lot summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:800}
+#appView.cc-supervisor-view .akt-active-lot summary::-webkit-details-marker{display:none}
+#appView.cc-supervisor-view .akt-active-lot .akt-lot-toggle{flex:0 0 auto;font-size:22px;line-height:1;color:#075ee8}
+#appView.cc-supervisor-view .akt-active-lot[open] .akt-lot-toggle{transform:rotate(45deg)}
 #appView.cc-supervisor-view .akt-active-lot{padding:18px;margin:12px 0;border:1px solid #dce5f0;border-radius:19px;background:#fff;box-shadow:0 7px 22px #0b2c5010}
 #appView.cc-supervisor-view .akt-active-lot h3{margin:0 0 14px;padding-bottom:12px;border-bottom:1px solid #e8edf4;font-size:clamp(17px,3.7vw,21px);line-height:1.3;color:#0f2442}
 #appView.cc-supervisor-view .akt-lot-progress{height:11px;margin:8px 0 17px;overflow:hidden;border-radius:20px;background:#e8edf3}
