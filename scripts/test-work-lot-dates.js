@@ -9,7 +9,7 @@ assert(start >= 0 && end > start, 'No se encontraron las funciones de cálculo y
 
 const context = {};
 vm.createContext(context);
-vm.runInContext(source.slice(start, end) + '\nthis.logic = { workLotNumber, workLotTarget, workLotBogotaDate, workLotBogotaDateOffset, workLotIsCompleted, workLotRecentlyCompleted, workLotEventBogotaDate, workLotWorkedOnDecemberException, workLotModel, workLotActiveModels };', context);
+vm.runInContext(source.slice(start, end) + '\nthis.logic = { workLotNumber, workLotTarget, workLotBogotaDate, workLotBogotaDateOffset, workLotIsCompleted, workLotRecentlyCompleted, workLotEventBogotaDate, workLotModel, workLotActiveModels };', context);
 const logic = context.logic;
 
 const activeModels = logic.workLotActiveModels([{ standardMoto: 'NKD' }, { modelo: 'VOGE 180BES' }, { modeloMoto: 'CHR' }, {}]);
@@ -32,10 +32,6 @@ assert.equal(logic.workLotBogotaDateOffset('2024-03-01', -1), '2024-02-29', 'Deb
 assert.equal(logic.workLotEventBogotaDate('2026-12-04T10:00:00-05:00'), '2026-12-04', 'Debe reconocer fecha ISO del 4 de diciembre');
 assert.equal(logic.workLotEventBogotaDate('4/12/2026, 12:00:00 p. m.'), '2026-12-04', 'Debe interpretar fechaHora es-CO del 4 de diciembre');
 assert.equal(logic.workLotEventBogotaDate('5/12/2026, 9:15:00 a. m.'), '2026-12-05', 'Debe interpretar fechaHora es-CO del 5 de diciembre');
-assert.equal(logic.workLotWorkedOnDecemberException([{ entregas: [{ cantidad: 10, fechaHora: '4/12/2026, 12:00:00 p. m.' }] }]), true, 'Debe conservar lotes con movimiento real el 4 de diciembre');
-assert.equal(logic.workLotWorkedOnDecemberException([{ confirmacionesCanastas: [{ cantidad: 1, fechaHora: '5/12/2026, 9:15:00 a. m.' }] }]), true, 'Debe conservar lotes con confirmación real de canastas el 5 de diciembre');
-assert.equal(logic.workLotWorkedOnDecemberException([{ createdAt: '2026-12-04T10:00:00-05:00', entregas: [{ cantidad: 10, fechaHora: '15/1/2024, 12:00:00 p. m.' }] }]), false, 'La creación del lote el 4 no debe contar sin trabajo real ese día');
-assert.equal(logic.workLotWorkedOnDecemberException([{ entregas: [{ cantidad: 10, fechaHora: '15/1/2024, 12:00:00 p. m.' }] }]), false, 'No debe conservar movimientos antiguos fuera de la excepción');
 
 assert.equal(logic.workLotRecentlyCompleted(rowAt('2026-11-26T17:00:00.000Z'), today), true, 'Lote completado hoy debe mostrarse');
 assert.equal(logic.workLotRecentlyCompleted(rowAt('2026-11-25T17:00:00.000Z'), today), true, 'Lote completado ayer debe mostrarse durante el día de gracia');

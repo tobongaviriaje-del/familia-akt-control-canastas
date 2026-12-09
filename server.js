@@ -214,16 +214,6 @@ function workLotHasPositiveProductionOnDate(tasks,date){
   return movements.some(event=>event&&typeof event==='object'&&Math.max(0,workLotNumber(event.cantidad??event.unidades??event.canastas))>0&&workLotEventBogotaDate(event.fechaHora||event.timestamp||event.createdAt)===date);
  });
 }
-function workLotWorkedOnDecemberException(tasks){
- // La excepción depende de movimientos reales de producción hechos el 4 o 5,
- // no de cuándo se creó o editó el registro del lote.
- const dates=new Set(['2026-12-04','2026-12-05']);
- return (Array.isArray(tasks)?tasks:[]).some(task=>{
-  if(!task||typeof task!=='object')return false;
-  const movements=[...(Array.isArray(task.entregas)?task.entregas:[]),...(task.entrega&&typeof task.entrega==='object'?[task.entrega]:[]),...(Array.isArray(task.confirmacionesCanastas)?task.confirmacionesCanastas:[])];
-  return movements.some(event=>event&&typeof event==='object'&&Math.max(0,workLotNumber(event.cantidad??event.unidades??event.canastas))>0&&dates.has(workLotEventBogotaDate(event.fechaHora||event.timestamp||event.createdAt)));
- });
-}
 function workLotVisibleRows(row,rows){
  const sameModel=rows.filter(x=>x&&x.model===row.model);
  const today=workLotBogotaDate(new Date().toISOString());
@@ -608,9 +598,8 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
    const pending=currentTasks.reduce((sum,task)=>sum+Math.max(0,workLotTarget(task)-workLotNumber(task&&task.entregado)),0);
    if(pending<=0)continue;
    const workedToday=workLotHasPositiveProductionOnDate(currentTasks,today);
-   // La fecha de selección no basta: debe existir movimiento positivo real hoy,
-   // o aplicar la excepción de producción del 4/5 de diciembre.
-   if(!workedToday&&!workLotWorkedOnDecemberException(currentTasks))continue;
+   // La fecha de selección no basta: debe existir movimiento positivo real hoy.
+   if(!workedToday)continue;
    const lotId=String(row.id);
    if(!activeByLot.has(lotId))activeByLot.set(lotId,{row,model,patinadores:new Set(),startedAt:selection.startedAt||selection.updatedAt||null,currentTasks});
    const entry=activeByLot.get(lotId);
@@ -626,10 +615,9 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
    const currentTasks=currentTasksForRow(row,model);
    if(!currentTasks.length)continue;
    const pending=currentTasks.reduce((sum,task)=>sum+Math.max(0,workLotTarget(task)-workLotNumber(task&&task.entregado)),0);
-   // Mostrar trabajo real registrado hoy aunque no exista selección persistida;
-   // los históricos solo se conservan por la excepción del 4/5 mientras sigan pendientes.
+   // Mostrar trabajo real registrado hoy aunque no exista selección persistida.
    const workedToday=workLotHasPositiveProductionOnDate(currentTasks,today);
-   if(pending<=0||(!workedToday&&!workLotWorkedOnDecemberException(currentTasks)))continue;
+   if(pending<=0||!workedToday)continue;
    const patinadores=new Set(Object.entries(users).filter(([username,user])=>user&&user.role==='Patinador'&&currentTasks.some(task=>workLotUserCanTask(user,username,task))).map(([username,user])=>String(user.name||user.nombre||username)));
    activeByLot.set(String(row.id),{row,model,patinadores,startedAt:row.updatedAt||row.createdAt||null,currentTasks});
   }
