@@ -64,7 +64,7 @@ test('bloquea la corrección KK809 completa si alguna referencia supera 270 entr
 
 
 test('el endpoint de avance entrega solo el lote vigente por modelo y no altera el estado al consultar',async t=>{
- const today=new Date().toISOString();
+ const today=new Date(Date.now()-5*60*60*1000).toISOString();
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'akt-progress-current-lots-'));const dataDir=path.join(temp,'data');fs.mkdirSync(dataDir,{recursive:true});fs.mkdirSync(path.join(temp,'public'));
  fs.copyFileSync(path.join(repoRoot,'server.js'),path.join(temp,'server.js'));
  const state={users:{
