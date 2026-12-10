@@ -40,7 +40,7 @@ test('Patinadores y Administración reciben el lote de trabajo realmente selecci
   {id:'chr-next-4',model:'CHR',number:4,updatedAt:old,tasks:[{id:'next4',puesto:'PRE 1',cantidad:80,entregado:0}]},
   {id:'chr-old-5',model:'CHR',number:5,updatedAt:old,tasks:[{id:'old5',puesto:'PRE 1',cantidad:80,entregado:0}]},
   {id:'cr4-stale-1',model:'CR4 125',number:1,codigoLoteOperacion:'CR4-STALE',createdAt:old,updatedAt:old,tasks:[{id:'stale1',codigoLoteOperacion:'CR4-STALE',ean:'EAN-STALE',puesto:'PRE 1',cantidad:80,entregado:0}]},
-  {id:'mislabeled-nkd-kk888',model:'CR4 125',number:888,codigoLoteOperacion:'KK888',createdAt:now,updatedAt:now,tasks:[{id:'nkd-kk888-snapshot',codigoLoteOperacion:'KK888',ean:'EAN-NKD-SNAPSHOT',puesto:'PRE 26',cantidad:80,entregado:20,entregas:[{cantidad:20,fechaHora:now}]}]}
+  {id:'mislabeled-nkd-kk888',model:'CR4 125',number:888,codigoLoteOperacion:'KK888',createdAt:now,updatedAt:now,tasks:[{id:'nkd-kk888-snapshot',ean:'EAN-NKD-SNAPSHOT',puesto:'PRE 26',cantidad:80,entregado:20,entregas:[{cantidad:20,fechaHora:now}]}]}
  ];
  fs.writeFileSync(path.join(dataDir,'state.json'),JSON.stringify(state));
  fs.writeFileSync(path.join(dataDir,'work-lots.json'),JSON.stringify(lots));
