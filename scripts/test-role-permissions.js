@@ -24,7 +24,7 @@ let child;
 let output = '';
 
 function fixture() {
-  const today = new Date().toISOString();
+  const today = new Date(Date.now()-5*60*60*1000).toISOString();
   const event = { patinador: 'Ana', cantidad: 50, fechaHora: today, metodo: 'manual', numeroOperacion: 'KK711', turno: 'Día' };
   const task = {
     id: 'task-1', standardNKD: true, standardMoto: 'NKD',
@@ -58,7 +58,7 @@ function fixture() {
 
 
 function multiFixture() {
-  const today = new Date().toISOString();
+  const today = new Date(Date.now()-5*60*60*1000).toISOString();
   const makeTask = (id, model, code, ean, position, skater, target, delivered) => {
     const event = { patinador: skater, cantidad: delivered, fechaHora: today, metodo: 'manual', numeroOperacion: code, turno: 'Día' };
     return { id, standardNKD: true, standardMoto: model, codigoLoteOperacion: code, ean,
