@@ -79,7 +79,7 @@ test('Supervisor consolida lotes VOGE 180 duplicados y prioriza el código únic
  const dataDir=path.join(temp,'data');fs.mkdirSync(dataDir,{recursive:true});fs.mkdirSync(path.join(temp,'public'));
  fs.copyFileSync(path.join(repoRoot,'server.js'),path.join(temp,'server.js'));
  fs.copyFileSync(path.join(repoRoot,'public/icon.svg'),path.join(temp,'public/icon.svg'));
- const now=new Date(Date.now()-5*60*60*1000).toISOString();
+ const now=new Date(Date.now()-5*60*60*1000).toISOString(),old='2024-01-15T12:00:00-05:00';
  const users={
   ana:{pass:'AnaTest123',role:'Patinador',name:'Ana',puestos:['PRE 1']},
   beto:{pass:'BetoTest123',role:'Patinador',name:'Beto',puestos:['PRE 1']},
