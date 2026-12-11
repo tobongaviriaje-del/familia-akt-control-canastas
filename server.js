@@ -653,19 +653,34 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
    // El número forma parte de la identidad para mantener separados lotes reales distintos.
    const supervisorGroups=new Map();
    for(const lot of lots){
-    const code=String(lot.codigoLoteOperacion||'').trim().toUpperCase();
-    const identity=code?[lot.model,code,workLotNumber(lot.number)].join('|'):'id|'+String(lot.id);
+    // El número identifica el lote dentro de cada modelo. El código puede variar
+    // entre instantáneas históricas de la misma operación y no debe crear otra tarjeta.
+    const number=workLotNumber(lot.number);
+    const identity=number>0?[lot.model,number].join('|'):'id|'+String(lot.id);
     if(!supervisorGroups.has(identity))supervisorGroups.set(identity,{lot,rows:[]});
     supervisorGroups.get(identity).rows.push(lot);
    }
    const supervisorLots=[...supervisorGroups.values()].map(group=>{
+    // Elegir el código más repetido; en empate, el de la instantánea más reciente.
+    const codeStats=new Map();
+    for(const sourceLot of group.rows){
+     const code=String(sourceLot.codigoLoteOperacion||'').trim().toUpperCase();
+     if(!code)continue;
+     const stat=codeStats.get(code)||{count:0,updatedAt:''};
+     stat.count++;
+     stat.updatedAt=String(sourceLot.updatedAt||'')>stat.updatedAt?String(sourceLot.updatedAt||''):stat.updatedAt;
+     codeStats.set(code,stat);
+    }
+    const canonicalCode=[...codeStats.entries()].sort((a,b)=>b[1].count-a[1].count||b[1].updatedAt.localeCompare(a[1].updatedAt))[0]?.[0]||String(group.lot.codigoLoteOperacion||'').trim().toUpperCase();
+    const representative=group.rows.find(sourceLot=>String(sourceLot.codigoLoteOperacion||'').trim().toUpperCase()===canonicalCode)||group.lot;
     const byReference=new Map();
     for(const sourceLot of group.rows){
      for(const task of Array.isArray(sourceLot.tasks)?sourceLot.tasks:[]){
       const ean=String(task&&task.ean||'').trim().toUpperCase().replace(/\s+/g,'');
       const position=workLotPosition(task&&task.puesto);
-      const taskCode=String(task&&(task.codigoLoteOperacion||task.loteCodigo||task.codigoLote)||group.lot.codigoLoteOperacion||'').trim().toUpperCase();
-      const referenceKey=ean&&position?[ean,position,taskCode].join('|'):'id|'+String(task&&task.id||'')+'|'+taskCode;
+      // Dentro del mismo modelo+número, el código de operación no forma parte
+      // de la identidad de una referencia: puede estar desactualizado en la copia.
+      const referenceKey=ean&&position?[ean,position].join('|'):'id|'+String(task&&task.id||'');
       if(!byReference.has(referenceKey))byReference.set(referenceKey,[]);
       byReference.get(referenceKey).push(task);
      }
@@ -693,7 +708,7 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
      const recorded=Math.max(...variants.map(task=>Math.max(0,workLotNumber(task&&task.entregado))));
      return {...best,entregado:Math.min(target,Math.max(recorded,Math.max(0,eventUnits-correctionUnits))),entregas:events,entrega:null,correcciones:corrections};
     });
-    return {...group.lot,tasks};
+    return {...representative,codigoLoteOperacion:canonicalCode,tasks};
    });
    const summaries=supervisorLots.map(lot=>{
     const tasks=Array.isArray(lot.tasks)?lot.tasks:[];

@@ -344,10 +344,13 @@ function guardarCodigoOperacionCompartido(){
 let selectedTrackingOperation='';
 let selectedSupervisorSkater='';
 let supervisorLotFilterOpen=false,supervisorLotFilterId='';
-let skaterWorkLotProgress=null,skaterWorkLotProgressLoading=false,skaterWorkLotProgressError='',skaterWorkLotProgressLoadedAt=0;
+let skaterWorkLotProgress=null,skaterWorkLotProgressLoading=false,skaterWorkLotProgressRefreshQueued=false,skaterWorkLotProgressError='',skaterWorkLotProgressLoadedAt=0;
 async function cargarDatosProgresoPatinadores(forzar=false){
- if(skaterWorkLotProgressLoading||(!forzar&&skaterWorkLotProgress!==null&&Date.now()-skaterWorkLotProgressLoadedAt<15000))return;
- skaterWorkLotProgressLoading=true;skaterWorkLotProgressError='';skaterWorkLotProgress=null;
+ if(skaterWorkLotProgressLoading){if(forzar)skaterWorkLotProgressRefreshQueued=true;return;}
+ if(!forzar&&skaterWorkLotProgress!==null&&Date.now()-skaterWorkLotProgressLoadedAt<15000)return;
+ skaterWorkLotProgressLoading=true;skaterWorkLotProgressError='';
+ // Mantener el último resultado visible mientras se actualiza para no dejar
+ // el tablero en blanco ni ocultar el control de actualización.
  renderProgresoPatinadores();
  try{
   const token=sessionStorage.getItem('cc_session_token');
@@ -357,7 +360,11 @@ async function cargarDatosProgresoPatinadores(forzar=false){
   if(!Array.isArray(data.lots))throw new Error('El servidor respondió sin la lista de lotes. No se mostrarán totales incompletos.');
   skaterWorkLotProgress=data.lots;
  }catch(error){skaterWorkLotProgressError=error.message||'No se pudieron consultar los lotes de trabajo.';}
- finally{skaterWorkLotProgressLoadedAt=Date.now();skaterWorkLotProgressLoading=false;renderProgresoPatinadores();}
+ finally{
+  skaterWorkLotProgressLoadedAt=Date.now();skaterWorkLotProgressLoading=false;
+  renderProgresoPatinadores();
+  if(skaterWorkLotProgressRefreshQueued){skaterWorkLotProgressRefreshQueued=false;cargarDatosProgresoPatinadores(true);}
+ }
 }
 function seleccionarPatinadorSupervisor(username){selectedSupervisorSkater=String(username||'');renderProgresoPatinadores();}
 function toggleFiltroLotesSupervisor(){supervisorLotFilterOpen=!supervisorLotFilterOpen;renderProgresoPatinadores();}
@@ -449,7 +456,7 @@ function renderProgresoPatinadores(){
   const skaterCount=new Set(visibleLots.flatMap(lot=>(Array.isArray(lot.skaters)?lot.skaters:[]).map(person=>String(person.name||'').trim()).filter(Boolean))).size;
   const filterOptions='<option value="">Todos los lotes</option>'+availableLots.map(lot=>{const key=lotFilterKey(lot),label=String(lot.model||'Modelo')+' · '+(lot.code?String(lot.code)+' · ':'')+'Lote '+String(lot.number??'—');return '<option value="'+esc(key)+'"'+(supervisorLotFilterId===key?' selected':'')+'>'+esc(label)+'</option>';}).join('');
   const filterPanel=supervisorLotFilterOpen?'<div class="akt-supervisor-filter"><label for="supervisorLotFilterModel">Filtrar por lote</label><select id="supervisorLotFilterModel" onchange="cambiarFiltroModeloSupervisor(this.value)">'+filterOptions+'</select><button type="button" class="akt-supervisor-refresh" onclick="cambiarFiltroModeloSupervisor(\'\')">Limpiar filtro</button></div>':'';
-  box.innerHTML='<div class="akt-supervisor-intro"><h2>Tablero de producción</h2><p>Seguimiento de lotes activos y entregas por patinador · Solo consulta</p></div><div class="akt-supervisor-stats"><div class="akt-supervisor-stat"><strong>'+activeLots+'</strong><span>LOTES ACTIVOS</span></div><div class="akt-supervisor-stat"><strong>'+fmt(avg)+'%</strong><span>AVANCE PROMEDIO</span></div><div class="akt-supervisor-stat"><strong>'+skaterCount+'</strong><span>PATINADORES</span></div></div><div class="akt-supervisor-section"><div><h3>Avance por lote</h3><p>Porcentajes de entrega por patinador</p></div><div class="akt-supervisor-actions"><button type="button" class="akt-supervisor-refresh" aria-expanded="'+supervisorLotFilterOpen+'" onclick="toggleFiltroLotesSupervisor()">⌕ Filtrar</button><button type="button" class="akt-supervisor-refresh" onclick="cargarDatosProgresoPatinadores(true)">↻ Actualizar</button></div></div>'+filterPanel+(cards||'<div class="akt-lot-empty">No hay lotes activos para el filtro seleccionado.</div>');
+  box.innerHTML='<div class="akt-supervisor-intro"><h2>Tablero de producción</h2><p>Seguimiento de lotes activos y entregas por patinador · Solo consulta</p></div><div class="akt-supervisor-stats"><div class="akt-supervisor-stat"><strong>'+activeLots+'</strong><span>LOTES ACTIVOS</span></div><div class="akt-supervisor-stat"><strong>'+fmt(avg)+'%</strong><span>AVANCE PROMEDIO</span></div><div class="akt-supervisor-stat"><strong>'+skaterCount+'</strong><span>PATINADORES</span></div></div><div class="akt-supervisor-section"><div><h3>Avance por lote</h3><p>Porcentajes de entrega por patinador</p></div><div class="akt-supervisor-actions"><button type="button" class="akt-supervisor-refresh" aria-expanded="'+supervisorLotFilterOpen+'" onclick="toggleFiltroLotesSupervisor()">⌕ Filtrar</button><button type="button" class="akt-supervisor-refresh" onclick="cargarDatosProgresoPatinadores(true)" '+(skaterWorkLotProgressLoading?'disabled aria-busy="true"':'')+'>'+(skaterWorkLotProgressLoading?'↻ Actualizando…':'↻ Actualizar')+'</button></div></div>'+filterPanel+(skaterWorkLotProgressError?'<p class="error" role="status">No se pudo actualizar: '+esc(skaterWorkLotProgressError)+'. Se conservan los últimos datos cargados.</p>':'')+(cards||'<div class="akt-lot-empty">No hay lotes activos para el filtro seleccionado.</div>');
   return;
  }
  const lotTasks=tareasLotesParaProgreso(skaterWorkLotProgress);
