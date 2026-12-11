@@ -684,7 +684,7 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
      const eventUnits=events.reduce((sum,event)=>sum+Math.max(0,workLotNumber(event&&event.cantidad)),0);
      const correctionUnits=corrections.reduce((sum,event)=>sum+Math.max(0,workLotNumber(event&&event.unidades)),0);
      const recorded=Math.max(...variants.map(task=>Math.max(0,workLotNumber(task&&task.entregado))));
-     return {...best,entregado:Math.min(target,Math.max(recorded,Math.max(0,eventUnits-correctionUnits))),entregas:events,entrega:null,correcciones};
+     return {...best,entregado:Math.min(target,Math.max(recorded,Math.max(0,eventUnits-correctionUnits))),entregas:events,entrega:null,correcciones:corrections};
     });
     return {...group.lot,tasks};
    });
