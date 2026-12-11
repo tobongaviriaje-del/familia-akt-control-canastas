@@ -552,16 +552,18 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
    const codeMatches=[...activeCodesByModel.entries()].filter(([,codes])=>[...rowCodes].some(code=>codes.has(code))).map(([model])=>model);
    const refs=new Set(source.map(task=>{const ean=String(task&&task.ean||'').trim().toUpperCase().replace(/\s+/g,''),position=workLotPosition(task&&task.puesto);return ean&&position?ean+'|'+position:'';}).filter(Boolean));
    const refMatches=[...activeRefsByModel.entries()].filter(([,activeRefs])=>[...refs].some(ref=>activeRefs.has(ref))).map(([model])=>model);
-   // Si código y referencias están disponibles, deben apuntar al mismo modelo.
-   // Cuando el código se repite entre modelos, las referencias activas desempatan.
-   if(codeMatches.length&&refMatches.length){
+   // Un código de operación que identifica un solo modelo es la señal más fiable.
+   // Una referencia/EAN histórica puede estar desactualizada y no debe ocultar ese lote.
+   if(codeMatches.length===1)return codeMatches[0];
+   // Si el código se comparte entre modelos, las referencias activas pueden desambiguar.
+   if(codeMatches.length>1&&refMatches.length){
     const intersection=codeMatches.filter(model=>refMatches.includes(model));
     if(intersection.length===1)return intersection[0];
-    if(intersection.length!==1)return '';
+    return '';
    }
-   if(codeMatches.length===1)return codeMatches[0];
+   if(codeMatches.length>1)return '';
    if(refMatches.length===1)return refMatches[0];
-   if(codeMatches.length>1||refMatches.length>1)return '';
+   if(refMatches.length>1)return '';
    const stored=workLotModel(row&&row.model);
    return activeModels.has(stored)?stored:'';
   };
@@ -640,7 +642,53 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
     return {id:String(row.id),model,number:workLotNumber(row.number),codigoLoteOperacion:code,createdAt:row.createdAt||null,updatedAt:row.updatedAt||null,completedAt:row.completedAt||null,startedAt,active:true,completed:false,activePatinadores:[...patinadores].sort((a,b)=>a.localeCompare(b,'es')),tasks};
    }).sort((a,b)=>a.model.localeCompare(b.model,'es')||a.number-b.number);
    if(viewer.role==='Supervisor'){
-   const summaries=lots.map(lot=>{
+   // Consolidar instantáneas repetidas de la misma operación/lote sin duplicar referencias.
+   // El número forma parte de la identidad para mantener separados lotes reales distintos.
+   const supervisorGroups=new Map();
+   for(const lot of lots){
+    const code=String(lot.codigoLoteOperacion||'').trim().toUpperCase();
+    const identity=code?[lot.model,code,workLotNumber(lot.number)].join('|'):'id|'+String(lot.id);
+    if(!supervisorGroups.has(identity))supervisorGroups.set(identity,{lot,rows:[]});
+    supervisorGroups.get(identity).rows.push(lot);
+   }
+   const supervisorLots=[...supervisorGroups.values()].map(group=>{
+    const byReference=new Map();
+    for(const sourceLot of group.rows){
+     for(const task of Array.isArray(sourceLot.tasks)?sourceLot.tasks:[]){
+      const ean=String(task&&task.ean||'').trim().toUpperCase().replace(/\s+/g,'');
+      const position=workLotPosition(task&&task.puesto);
+      const taskCode=String(task&&(task.codigoLoteOperacion||task.loteCodigo||task.codigoLote)||group.lot.codigoLoteOperacion||'').trim().toUpperCase();
+      const referenceKey=ean&&position?[ean,position,taskCode].join('|'):'id|'+String(task&&task.id||'')+'|'+taskCode;
+      if(!byReference.has(referenceKey))byReference.set(referenceKey,[]);
+      byReference.get(referenceKey).push(task);
+     }
+    }
+    const tasks=[...byReference.values()].map(variants=>{
+     const best=variants.reduce((chosen,task)=>workLotNumber(task&&task.entregado)>workLotNumber(chosen&&chosen.entregado)?task:chosen,variants[0]);
+     const uniqueEvents=new Map(),uniqueCorrections=new Map();
+     for(const task of variants){
+      const events=[...(Array.isArray(task&&task.entregas)?task.entregas:[]),...(task&&task.entrega&&typeof task.entrega==='object'?[task.entrega]:[])];
+      for(const event of events){
+       if(!event||typeof event!=='object')continue;
+       const signature=String(event.id||'')||JSON.stringify([event.patinador||event.username||event.usuario||event.nombrePatinador||event.nombre,event.cantidad,event.fechaHora,event.metodo,event.numeroOperacion,event.observaciones,event.canastasFisicas,event.turno]);
+       if(!uniqueEvents.has(signature))uniqueEvents.set(signature,event);
+      }
+      for(const correction of Array.isArray(task&&task.correcciones)?task.correcciones:[]){
+       if(!correction||typeof correction!=='object')continue;
+       const signature=String(correction.id||'')||JSON.stringify(correction);
+       if(!uniqueCorrections.has(signature))uniqueCorrections.set(signature,correction);
+      }
+     }
+     const events=[...uniqueEvents.values()],corrections=[...uniqueCorrections.values()];
+     const target=Math.max(...variants.map(task=>Math.max(0,workLotTarget(task))));
+     const eventUnits=events.reduce((sum,event)=>sum+Math.max(0,workLotNumber(event&&event.cantidad)),0);
+     const correctionUnits=corrections.reduce((sum,event)=>sum+Math.max(0,workLotNumber(event&&event.unidades)),0);
+     const recorded=Math.max(...variants.map(task=>Math.max(0,workLotNumber(task&&task.entregado))));
+     return {...best,entregado:Math.min(target,Math.max(recorded,Math.max(0,eventUnits-correctionUnits))),entregas:events,entrega:null,correcciones:corrections};
+    });
+    return {...group.lot,tasks};
+   });
+   const summaries=supervisorLots.map(lot=>{
     const tasks=Array.isArray(lot.tasks)?lot.tasks:[];
     const total=tasks.reduce((sum,task)=>sum+Math.max(0,workLotTarget(task)),0);
     const delivered=tasks.reduce((sum,task)=>sum+Math.min(Math.max(0,workLotTarget(task)),Math.max(0,workLotNumber(task&&task.entregado))),0);

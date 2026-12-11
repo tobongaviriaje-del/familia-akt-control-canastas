@@ -72,3 +72,62 @@ test('Patinadores y Administración reciben el lote de trabajo realmente selecci
  assert.equal(fs.readFileSync(path.join(dataDir,'state.json'),'utf8'),beforeState,'consultar lotes visibles no debe cambiar el estado productivo');
  assert.equal(fs.readFileSync(path.join(dataDir,'work-lots.json'),'utf8'),beforeLots,'ocultar lotes antiguos no debe borrar ni reescribir históricos');
 });
+
+
+test('Supervisor consolida lotes VOGE 180 duplicados y prioriza el código único para mostrar CR4 125',async t=>{
+ const temp=fs.mkdtempSync(path.join(os.tmpdir(),'akt-supervisor-lot-dedup-'));
+ const dataDir=path.join(temp,'data');fs.mkdirSync(dataDir,{recursive:true});fs.mkdirSync(path.join(temp,'public'));
+ fs.copyFileSync(path.join(repoRoot,'server.js'),path.join(temp,'server.js'));
+ fs.copyFileSync(path.join(repoRoot,'public/icon.svg'),path.join(temp,'public/icon.svg'));
+ const now=new Date(Date.now()-5*60*60*1000).toISOString();
+ const users={
+  ana:{pass:'AnaTest123',role:'Patinador',name:'Ana',puestos:['PRE 1']},
+  beto:{pass:'BetoTest123',role:'Patinador',name:'Beto',puestos:['PRE 1']},
+  carlos:{pass:'CarlosTest123',role:'Patinador',name:'Carlos',puestos:['PRE 1']},
+  supervisor:{pass:'Supervisor123',role:'Supervisor',name:'Supervisor'}
+ };
+ const state={users,tasks:[
+  {id:'active-voge-180',standardNKD:true,standardMoto:'VOGE 180',codigoLoteOperacion:'VOGE-180-HOY',ean:'VOGE-EAN',puesto:'PRE 1',cantidad:100,entregado:30},
+  {id:'active-cr4-125',standardNKD:true,standardMoto:'CR4 125',codigoLoteOperacion:'CR4-125-HOY',ean:'CR4-EAN',puesto:'PRE 1',cantidad:200,entregado:50}
+ ]};
+ const event=(id,patinador,cantidad)=>({id,patinador,cantidad,fechaHora:now});
+ const duplicateTask=(id,delivered,movement)=>({id,ean:'VOGE-EAN',puesto:'PRE 1',cantidad:100,entregado:delivered,entregas:[movement]});
+ const lots=[
+  {id:'voge-180-copy-a',model:'VOGE 180',number:180,codigoLoteOperacion:'VOGE-180-HOY',updatedAt:now,tasks:[duplicateTask('voge-a',30,event('voge-ana-20','Ana',20))]},
+  {id:'voge-180-copy-b',model:'VOGE 180',number:180,codigoLoteOperacion:'VOGE-180-HOY',updatedAt:now,tasks:[duplicateTask('voge-b',30,event('voge-beto-10','Beto',10))]},
+  // El código identifica CR4 125 de forma única, aunque el EAN histórico coincida con VOGE 180.
+  {id:'cr4-125-stale-ean',model:'CR4 125',number:125,codigoLoteOperacion:'CR4-125-HOY',updatedAt:now,tasks:[{id:'cr4-stale-ean-task',ean:'VOGE-EAN',puesto:'PRE 1',cantidad:200,entregado:50,entregas:[event('cr4-beto-50','Beto',50)]}]}
+ ];
+ fs.writeFileSync(path.join(dataDir,'state.json'),JSON.stringify(state));
+ fs.writeFileSync(path.join(dataDir,'work-lots.json'),JSON.stringify(lots));
+ fs.writeFileSync(path.join(dataDir,'work-lot-selections.json'),JSON.stringify({
+  'ana|VOGE 180':{lotId:'voge-180-copy-a',startedAt:now,updatedAt:now},
+  'beto|VOGE 180':{lotId:'voge-180-copy-b',startedAt:now,updatedAt:now},
+  'carlos|CR4 125':{lotId:'cr4-125-stale-ean',startedAt:now,updatedAt:now}
+ }));
+ const beforeState=fs.readFileSync(path.join(dataDir,'state.json'),'utf8');
+ const beforeLots=fs.readFileSync(path.join(dataDir,'work-lots.json'),'utf8');
+ const beforeSelections=fs.readFileSync(path.join(dataDir,'work-lot-selections.json'),'utf8');
+ const port=await freePort(),baseUrl='http://127.0.0.1:'+port;
+ const child=spawn(process.execPath,['server.js'],{cwd:temp,env:{...process.env,PORT:String(port)},stdio:'ignore'});
+ t.after(async()=>{child.kill('SIGTERM');await new Promise(resolve=>{if(child.exitCode!==null)return resolve();child.once('exit',resolve);setTimeout(resolve,1500).unref();});fs.rmSync(temp,{recursive:true,force:true});});
+ await waitForHealth(baseUrl,child);
+ const login=await request(baseUrl,'/api/login',{method:'POST',body:{username:'supervisor',password:'Supervisor123'}});
+ assert.equal(login.status,200,JSON.stringify(login.data));
+ const dashboard=await request(baseUrl,'/api/admin/work-lots/progress',{token:login.data.token});
+ assert.equal(dashboard.status,200,JSON.stringify(dashboard.data));
+ assert.deepEqual(dashboard.data.lots.map(lot=>[lot.model,lot.code,lot.number]),[
+  ['CR4 125','CR4-125-HOY',125],
+  ['VOGE 180','VOGE-180-HOY',180]
+ ],'Debe aparecer CR4 125 y VOGE 180 una sola vez cada uno.');
+ const voge=dashboard.data.lots.find(lot=>lot.model==='VOGE 180');
+ assert.equal(voge.percentage,30,'No debe sumar dos veces el objetivo ni las unidades de la misma referencia.');
+ assert.equal(voge.skaters.find(person=>person.name==='Ana').percentage,20);
+ assert.equal(voge.skaters.find(person=>person.name==='Beto').percentage,10,'Debe conservar las entregas de ambos patinadores al consolidar las instantáneas.');
+ const cr4=dashboard.data.lots.find(lot=>lot.model==='CR4 125');
+ assert.equal(cr4.percentage,25,'El lote CR4 125 debe calcular su avance aunque el EAN de la instantánea esté desactualizado.');
+ assert.equal(cr4.skaters.find(person=>person.name==='Beto').percentage,25);
+ assert.equal(fs.readFileSync(path.join(dataDir,'state.json'),'utf8'),beforeState,'La consulta del Supervisor no debe modificar el estado.');
+ assert.equal(fs.readFileSync(path.join(dataDir,'work-lots.json'),'utf8'),beforeLots,'La consolidación visual no debe modificar ni borrar los lotes guardados.');
+ assert.equal(fs.readFileSync(path.join(dataDir,'work-lot-selections.json'),'utf8'),beforeSelections,'La consulta no debe modificar las selecciones.');
+});
