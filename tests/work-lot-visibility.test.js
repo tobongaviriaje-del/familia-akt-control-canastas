@@ -88,7 +88,8 @@ test('Supervisor consolida lotes VOGE 180 duplicados y prioriza el código únic
  };
  const state={users,tasks:[
   {id:'active-voge-180',standardNKD:true,standardMoto:'VOGE 180',codigoLoteOperacion:'VOGE-180-HOY',ean:'VOGE-EAN',puesto:'PRE 1',cantidad:100,entregado:30},
-  {id:'active-cr4-125',standardNKD:true,standardMoto:'CR4 125',codigoLoteOperacion:'CR4-125-HOY',ean:'CR4-EAN',puesto:'PRE 1',cantidad:200,entregado:50}
+  {id:'active-cr4-125',standardNKD:true,standardMoto:'CR4 125',codigoLoteOperacion:'CR4-125-HOY',ean:'CR4-EAN',puesto:'PRE 1',cantidad:200,entregado:50},
+  {id:'active-cr4-legacy-date',standardNKD:true,standardMoto:'CR4 125',codigoLoteOperacion:'CR4-125-LEGACY-DATE',ean:'CR4-LEGACY-EAN',puesto:'PRE 2',cantidad:200,entregado:28}
  ]};
  const event=(id,patinador,cantidad)=>({id,patinador,cantidad,fechaHora:now});
  const duplicateTask=(id,delivered,movement)=>({id,ean:'VOGE-EAN',puesto:'PRE 1',cantidad:100,entregado:delivered,entregas:[movement]});
