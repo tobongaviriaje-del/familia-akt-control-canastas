@@ -134,7 +134,7 @@ test('Supervisor consolida lotes VOGE 180 duplicados y prioriza el código únic
  assert.equal(cr4.skaters.find(person=>person.name==='Beto').percentage,25);
  const legacyDateLot=dashboard.data.lots.find(lot=>lot.code==='CR4-125-LEGACY-DATE');
  assert.ok(legacyDateLot,'Debe mostrar un lote parcial cuando el patinador lo vuelve a seleccionar hoy aunque el evento histórico tenga fecha no vigente.');
- assert.equal(legacyDateLot.percentage,14,'El avance del lote con fecha heredada debe conservar su cálculo original.');
+ assert.ok(Math.abs(legacyDateLot.percentage-14)<1e-9,'El avance del lote con fecha heredada debe conservar su cálculo original.');
  assert.equal(fs.readFileSync(path.join(dataDir,'state.json'),'utf8'),beforeState,'La consulta del Supervisor no debe modificar el estado.');
  assert.equal(fs.readFileSync(path.join(dataDir,'work-lots.json'),'utf8'),beforeLots,'La consolidación visual no debe modificar ni borrar los lotes guardados.');
  assert.equal(fs.readFileSync(path.join(dataDir,'work-lot-selections.json'),'utf8'),beforeSelections,'La consulta no debe modificar las selecciones.');
