@@ -88,6 +88,8 @@ test('Supervisor consolida lotes VOGE 180 duplicados y prioriza el código únic
  };
  const state={users,tasks:[
   {id:'active-voge-180',standardNKD:true,standardMoto:'VOGE 180',codigoLoteOperacion:'VOGE-180-HOY',ean:'VOGE-EAN',puesto:'PRE 1',cantidad:100,entregado:30},
+  {id:'active-voge-80',standardNKD:true,standardMoto:'VOGE 180',codigoLoteOperacion:'VOGE-80',ean:'VOGE-EAN-80',puesto:'PRE 1',cantidad:100,entregado:10},
+  {id:'active-voge-81',standardNKD:true,standardMoto:'VOGE 180',codigoLoteOperacion:'VOGE-81',ean:'VOGE-EAN-81',puesto:'PRE 1',cantidad:100,entregado:20},
   {id:'active-cr4-125',standardNKD:true,standardMoto:'CR4 125',codigoLoteOperacion:'CR4-125-HOY',ean:'CR4-EAN',puesto:'PRE 1',cantidad:200,entregado:50},
   {id:'active-cr4-legacy-date',standardNKD:true,standardMoto:'CR4 125',codigoLoteOperacion:'CR4-125-LEGACY-DATE',ean:'CR4-LEGACY-EAN',puesto:'PRE 2',cantidad:200,entregado:28}
  ]};
@@ -96,6 +98,11 @@ test('Supervisor consolida lotes VOGE 180 duplicados y prioriza el código únic
  const lots=[
   {id:'voge-180-copy-a',model:'VOGE 180',number:180,codigoLoteOperacion:'VOGE-180-HOY',updatedAt:now,tasks:[duplicateTask('voge-a',30,event('voge-ana-20','Ana',20))]},
   {id:'voge-180-copy-b',model:'VOGE 180',number:180,codigoLoteOperacion:'VOGE-180-HOY',updatedAt:now,tasks:[duplicateTask('voge-b',30,event('voge-beto-10','Beto',10))]},
+  // Una instantánea de la misma operación con código antiguo debe consolidarse con el lote 180.
+  {id:'voge-180-copy-c',model:'VOGE 180',number:180,codigoLoteOperacion:'VOGE-180-ANTIGUO',updatedAt:now,tasks:[duplicateTask('voge-c',10,event('voge-beto-10','Beto',10))]},
+  // Los lotes 80 y 81 son operaciones distintas y nunca deben fusionarse.
+  {id:'voge-lot-80',model:'VOGE 180',number:80,codigoLoteOperacion:'VOGE-80',updatedAt:now,tasks:[{id:'voge-80-task',ean:'VOGE-EAN-80',puesto:'PRE 1',cantidad:100,entregado:10,entregas:[event('voge-80-event','Ana',10)]}]},
+  {id:'voge-lot-81',model:'VOGE 180',number:81,codigoLoteOperacion:'VOGE-81',updatedAt:now,tasks:[{id:'voge-81-task',ean:'VOGE-EAN-81',puesto:'PRE 1',cantidad:100,entregado:20,entregas:[event('voge-81-event','Beto',20)]}]},
   // El código identifica CR4 125 de forma única, aunque el EAN histórico coincida con VOGE 180.
   {id:'cr4-125-stale-ean',model:'CR4 125',number:125,codigoLoteOperacion:'CR4-125-HOY',updatedAt:now,tasks:[{id:'cr4-stale-ean-task',ean:'VOGE-EAN',puesto:'PRE 1',cantidad:200,entregado:50,entregas:[event('cr4-beto-50','Beto',50)]}]},
   // El movimiento heredado tiene fecha antigua, pero el patinador volvió a seleccionar hoy este lote pendiente.
@@ -123,9 +130,14 @@ test('Supervisor consolida lotes VOGE 180 duplicados y prioriza el código únic
  assert.deepEqual(dashboard.data.lots.map(lot=>[lot.model,lot.code,lot.number]),[
   ['CR4 125','CR4-125-HOY',125],
   ['CR4 125','CR4-125-LEGACY-DATE',126],
+  ['VOGE 180','VOGE-80',80],
+  ['VOGE 180','VOGE-81',81],
   ['VOGE 180','VOGE-180-HOY',180]
- ],'Debe aparecer CR4 125 y VOGE 180 una sola vez cada uno.');
- const voge=dashboard.data.lots.find(lot=>lot.model==='VOGE 180');
+ ],'Debe unir instantáneas del mismo lote aunque cambie el código y mantener separados los lotes 80 y 81.');
+ assert.equal(dashboard.data.lots.filter(lot=>lot.model==='VOGE 180'&&lot.number===180).length,1,'El lote 180 debe aparecer una sola vez aunque sus instantáneas tengan códigos diferentes.');
+ assert.ok(dashboard.data.lots.some(lot=>lot.model==='VOGE 180'&&lot.number===80),'El lote 80 debe permanecer visible.');
+ assert.ok(dashboard.data.lots.some(lot=>lot.model==='VOGE 180'&&lot.number===81),'El lote 81 debe permanecer visible y separado del 80.');
+ const voge=dashboard.data.lots.find(lot=>lot.model==='VOGE 180'&&lot.number===180);
  assert.equal(voge.percentage,30,'No debe sumar dos veces el objetivo ni las unidades de la misma referencia.');
  assert.equal(voge.skaters.find(person=>person.name==='Ana').percentage,20);
  assert.equal(voge.skaters.find(person=>person.name==='Beto').percentage,10,'Debe conservar las entregas de ambos patinadores al consolidar las instantáneas.');
