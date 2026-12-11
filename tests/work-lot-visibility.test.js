@@ -96,14 +96,17 @@ test('Supervisor consolida lotes VOGE 180 duplicados y prioriza el código únic
   {id:'voge-180-copy-a',model:'VOGE 180',number:180,codigoLoteOperacion:'VOGE-180-HOY',updatedAt:now,tasks:[duplicateTask('voge-a',30,event('voge-ana-20','Ana',20))]},
   {id:'voge-180-copy-b',model:'VOGE 180',number:180,codigoLoteOperacion:'VOGE-180-HOY',updatedAt:now,tasks:[duplicateTask('voge-b',30,event('voge-beto-10','Beto',10))]},
   // El código identifica CR4 125 de forma única, aunque el EAN histórico coincida con VOGE 180.
-  {id:'cr4-125-stale-ean',model:'CR4 125',number:125,codigoLoteOperacion:'CR4-125-HOY',updatedAt:now,tasks:[{id:'cr4-stale-ean-task',ean:'VOGE-EAN',puesto:'PRE 1',cantidad:200,entregado:50,entregas:[event('cr4-beto-50','Beto',50)]}]}
+  {id:'cr4-125-stale-ean',model:'CR4 125',number:125,codigoLoteOperacion:'CR4-125-HOY',updatedAt:now,tasks:[{id:'cr4-stale-ean-task',ean:'VOGE-EAN',puesto:'PRE 1',cantidad:200,entregado:50,entregas:[event('cr4-beto-50','Beto',50)]}]},
+  // El movimiento heredado tiene fecha antigua, pero el patinador volvió a seleccionar hoy este lote pendiente.
+  {id:'cr4-125-legacy-date',model:'CR4 125',number:126,codigoLoteOperacion:'CR4-125-LEGACY-DATE',updatedAt:old,tasks:[{id:'cr4-legacy-date-task',ean:'CR4-LEGACY-EAN',puesto:'PRE 2',cantidad:200,entregado:28,entregas:[{id:'cr4-legacy-28',patinador:'Carlos',cantidad:28,fechaHora:'9/12/2026, 8:00:00 a. m.'}]}]}
  ];
  fs.writeFileSync(path.join(dataDir,'state.json'),JSON.stringify(state));
  fs.writeFileSync(path.join(dataDir,'work-lots.json'),JSON.stringify(lots));
  fs.writeFileSync(path.join(dataDir,'work-lot-selections.json'),JSON.stringify({
   'ana|VOGE 180':{lotId:'voge-180-copy-a',startedAt:now,updatedAt:now},
   'beto|VOGE 180':{lotId:'voge-180-copy-b',startedAt:now,updatedAt:now},
-  'carlos|CR4 125':{lotId:'cr4-125-stale-ean',startedAt:now,updatedAt:now}
+  'carlos|CR4 125':{lotId:'cr4-125-stale-ean',startedAt:now,updatedAt:now},
+  'ana|CR4 125':{lotId:'cr4-125-legacy-date',startedAt:old,updatedAt:now}
  }));
  const beforeState=fs.readFileSync(path.join(dataDir,'state.json'),'utf8');
  const beforeLots=fs.readFileSync(path.join(dataDir,'work-lots.json'),'utf8');
@@ -127,6 +130,9 @@ test('Supervisor consolida lotes VOGE 180 duplicados y prioriza el código únic
  const cr4=dashboard.data.lots.find(lot=>lot.model==='CR4 125');
  assert.equal(cr4.percentage,25,'El lote CR4 125 debe calcular su avance aunque el EAN de la instantánea esté desactualizado.');
  assert.equal(cr4.skaters.find(person=>person.name==='Beto').percentage,25);
+ const legacyDateLot=dashboard.data.lots.find(lot=>lot.code==='CR4-125-LEGACY-DATE');
+ assert.ok(legacyDateLot,'Debe mostrar un lote parcial cuando el patinador lo vuelve a seleccionar hoy aunque el evento histórico tenga fecha no vigente.');
+ assert.equal(legacyDateLot.percentage,14,'El avance del lote con fecha heredada debe conservar su cálculo original.');
  assert.equal(fs.readFileSync(path.join(dataDir,'state.json'),'utf8'),beforeState,'La consulta del Supervisor no debe modificar el estado.');
  assert.equal(fs.readFileSync(path.join(dataDir,'work-lots.json'),'utf8'),beforeLots,'La consolidación visual no debe modificar ni borrar los lotes guardados.');
  assert.equal(fs.readFileSync(path.join(dataDir,'work-lot-selections.json'),'utf8'),beforeSelections,'La consulta no debe modificar las selecciones.');
