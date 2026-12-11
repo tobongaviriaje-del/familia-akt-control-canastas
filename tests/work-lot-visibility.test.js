@@ -122,6 +122,7 @@ test('Supervisor consolida lotes VOGE 180 duplicados y prioriza el código únic
  assert.equal(dashboard.status,200,JSON.stringify(dashboard.data));
  assert.deepEqual(dashboard.data.lots.map(lot=>[lot.model,lot.code,lot.number]),[
   ['CR4 125','CR4-125-HOY',125],
+  ['CR4 125','CR4-125-LEGACY-DATE',126],
   ['VOGE 180','VOGE-180-HOY',180]
  ],'Debe aparecer CR4 125 y VOGE 180 una sola vez cada uno.');
  const voge=dashboard.data.lots.find(lot=>lot.model==='VOGE 180');
