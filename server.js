@@ -643,6 +643,8 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
    const patinadores=new Set(Object.entries(users).filter(([username,user])=>user&&user.role==='Patinador'&&currentTasks.some(task=>workLotUserCanTask(user,username,task))).map(([username,user])=>String(user.name||user.nombre||username)));
    activeByLot.set(String(row.id),{row,model,patinadores,startedAt:row.updatedAt||row.createdAt||null,currentTasks});
   }
+  // Diagnóstico operativo de solo lectura: permite identificar por qué el tablero queda vacío sin exponer nombres ni modificar datos.
+  console.info('[work-lots-progress-diagnostic]',JSON.stringify({viewerRole:viewer.role,stateTasks:Array.isArray(state.tasks)?state.tasks.length:0,activeModels:[...activeModels],activeCodesByModel:Object.fromEntries([...activeCodesByModel.entries()].map(([model,codes])=>[model,codes.size])),activeRefsByModel:Object.fromEntries([...activeRefsByModel.entries()].map(([model,refs])=>[model,refs.size])),savedLots:savedLots.length,selections:Object.keys(selections).length,selectedLots:Object.values(selections).filter(selection=>selection&&selection.lotId).length,eligibleLots:activeByLot.size,today}));
   // Los lotes completados se conservan en el historial, pero no vuelven a los tableros de producción.
    const lots=[...activeByLot.values()].map(({row,model,patinadores,startedAt,currentTasks})=>{
     const tasks=(Array.isArray(currentTasks)?currentTasks:currentTasksForRow(row,model)).map(task=>({...task,standardNKD:true,standardMoto:model}));
