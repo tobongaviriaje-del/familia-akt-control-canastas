@@ -616,7 +616,8 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
    // Aceptar movimientos fechados hoy o una selección/actualización de hoy
    // cuando ya existe entrega acumulada real. Esto cubre registros heredados
    // cuya fecha de evento no se puede interpretar, sin reactivar lotes antiguos.
-   const workedToday=workLotHasPositiveProductionOnDate(currentTasks,today)||((selectedToday||rowUpdatedToday)&&hasDeliveryActivity);
+   const workedDec4Or5=workLotHasPositiveProductionOnDate(currentTasks,'2026-12-04')||workLotHasPositiveProductionOnDate(currentTasks,'2026-12-05');
+   const workedToday=workLotHasPositiveProductionOnDate(currentTasks,today)||((selectedToday||rowUpdatedToday)&&hasDeliveryActivity)||workedDec4Or5;
    if(!workedToday)continue;
    const lotId=String(row.id);
    if(!activeByLot.has(lotId))activeByLot.set(lotId,{row,model,patinadores:new Set(),startedAt:selection.startedAt||selection.updatedAt||null,currentTasks});
@@ -636,7 +637,8 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
    // Mostrar trabajo real registrado hoy aunque no exista selección persistida.
    const hasDeliveryActivity=workLotHasDeliveryActivity(currentTasks);
    const rowUpdatedToday=workLotBogotaDate(row.updatedAt||'')===today;
-   const workedToday=workLotHasPositiveProductionOnDate(currentTasks,today)||(rowUpdatedToday&&hasDeliveryActivity);
+   const workedDec4Or5=workLotHasPositiveProductionOnDate(currentTasks,'2026-12-04')||workLotHasPositiveProductionOnDate(currentTasks,'2026-12-05');
+   const workedToday=workLotHasPositiveProductionOnDate(currentTasks,today)||(rowUpdatedToday&&hasDeliveryActivity)||workedDec4Or5;
    if(pending<=0||!workedToday)continue;
    const patinadores=new Set(Object.entries(users).filter(([username,user])=>user&&user.role==='Patinador'&&currentTasks.some(task=>workLotUserCanTask(user,username,task))).map(([username,user])=>String(user.name||user.nombre||username)));
    activeByLot.set(String(row.id),{row,model,patinadores,startedAt:row.updatedAt||row.createdAt||null,currentTasks});
