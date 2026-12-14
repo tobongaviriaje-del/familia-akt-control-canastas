@@ -151,3 +151,52 @@ test('Supervisor consolida lotes VOGE 180 duplicados y prioriza el código únic
  assert.equal(fs.readFileSync(path.join(dataDir,'work-lots.json'),'utf8'),beforeLots,'La consolidación visual no debe modificar ni borrar los lotes guardados.');
  assert.equal(fs.readFileSync(path.join(dataDir,'work-lot-selections.json'),'utf8'),beforeSelections,'La consulta no debe modificar las selecciones.');
 });
+
+
+test('Coordinación y Supervisor conservan un lote NKD seleccionado y trabajado hoy aunque NKD no esté en state.tasks',async t=>{
+ const temp=fs.mkdtempSync(path.join(os.tmpdir(),'akt-nkd-selected-lot-'));
+ const dataDir=path.join(temp,'data');fs.mkdirSync(dataDir,{recursive:true});fs.mkdirSync(path.join(temp,'public'));
+ fs.copyFileSync(path.join(repoRoot,'server.js'),path.join(temp,'server.js'));
+ fs.copyFileSync(path.join(repoRoot,'public/icon.svg'),path.join(temp,'public/icon.svg'));
+ const now=new Date().toISOString();
+ const state={users:{
+  patinador1:{pass:'Patinador123',role:'Patinador',name:'Patinador Uno',puestos:['PRE 1']},
+  coordinador:{pass:'Coordinador123',role:'Coordinador',name:'Coordinador'},
+  supervisor:{pass:'Supervisor123',role:'Supervisor',name:'Supervisor'}
+ },tasks:[
+  {id:'active-chr',standardNKD:true,standardMoto:'CHR',codigoLoteOperacion:'CHR-HOY',puesto:'PRE 1',ean:'EAN-CHR',cantidad:80,entregado:10}
+ ]};
+ const lot={id:'nkd-kk890',model:'NKD',number:890,codigoLoteOperacion:'KK890',createdAt:now,updatedAt:now,tasks:[
+  {id:'nkd-kk890-ref',codigoLoteOperacion:'KK890',ean:'EAN-NKD-890',puesto:'PRE 1',cantidad:100,entregado:25,entregas:[{id:'kk890-event-1',patinador:'Patinador Uno',cantidad:25,fechaHora:now}]}
+ ]};
+ fs.writeFileSync(path.join(dataDir,'state.json'),JSON.stringify(state));
+ fs.writeFileSync(path.join(dataDir,'work-lots.json'),JSON.stringify([lot]));
+ fs.writeFileSync(path.join(dataDir,'work-lot-selections.json'),JSON.stringify({'patinador1|NKD':{lotId:lot.id,startedAt:now,updatedAt:now}}));
+ const beforeState=fs.readFileSync(path.join(dataDir,'state.json'),'utf8');
+ const beforeLots=fs.readFileSync(path.join(dataDir,'work-lots.json'),'utf8');
+ const beforeSelections=fs.readFileSync(path.join(dataDir,'work-lot-selections.json'),'utf8');
+ const port=await freePort(),baseUrl='http://127.0.0.1:'+port;
+ const child=spawn(process.execPath,['server.js'],{cwd:temp,env:{...process.env,PORT:String(port)},stdio:'ignore'});
+ t.after(async()=>{child.kill('SIGTERM');await new Promise(resolve=>{if(child.exitCode!==null)return resolve();child.once('exit',resolve);setTimeout(resolve,1500).unref();});fs.rmSync(temp,{recursive:true,force:true});});
+ await waitForHealth(baseUrl,child);
+ for(const [username,password,expectedRole] of [['coordinador','Coordinador123','Coordinador'],['supervisor','Supervisor123','Supervisor']]){
+  const login=await request(baseUrl,'/api/login',{method:'POST',body:{username,password}});
+  assert.equal(login.status,200,JSON.stringify(login.data));
+  const dashboard=await request(baseUrl,'/api/admin/work-lots/progress',{token:login.data.token});
+  assert.equal(dashboard.status,200,JSON.stringify(dashboard.data));
+  assert.equal(dashboard.data.lots.length,1,'Debe aparecer el lote NKD 890 cuando fue seleccionado y trabajado hoy.');
+  const visible=dashboard.data.lots[0];
+  if(expectedRole==='Supervisor'){
+   assert.deepEqual(visible,{model:'NKD',number:890,code:'KK890',percentage:25,skaters:[{name:'Patinador Uno',percentage:25}]});
+   assert.ok(!('tasks' in visible)&&!('id' in visible),'Supervisor solo recibe porcentajes, lote y patinador; no referencias ni cantidades.');
+  }else{
+   assert.equal(visible.model,'NKD');
+   assert.equal(visible.number,890);
+   assert.equal(visible.codigoLoteOperacion,'KK890');
+   assert.equal(visible.tasks.length,1);
+  }
+ }
+ assert.equal(fs.readFileSync(path.join(dataDir,'state.json'),'utf8'),beforeState,'La consulta no debe modificar el estado productivo.');
+ assert.equal(fs.readFileSync(path.join(dataDir,'work-lots.json'),'utf8'),beforeLots,'La consulta no debe reescribir ni borrar lotes.');
+ assert.equal(fs.readFileSync(path.join(dataDir,'work-lot-selections.json'),'utf8'),beforeSelections,'La consulta no debe modificar selecciones.');
+});
