@@ -604,14 +604,22 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
    if(!patinador||patinador.role!=='Patinador')continue;
    const row=savedLots.find(candidate=>candidate&&String(candidate.id)===String(selection.lotId));
    if(!row||!Array.isArray(row.tasks)||!row.tasks.length)continue;
-   const model=resolveActiveModelForRow(row);
-   if(!model)continue;
-   const currentTasks=currentTasksForRow(row,model);
-   if(!currentTasks.length)continue;
+   const selectedModel=workLotModel(selectionKey.slice(split+1));
+   const selectedToday=workLotBogotaDate(selection.updatedAt||selection.startedAt||'')===today;
+   let model=resolveActiveModelForRow(row);
+   let currentTasks=model?currentTasksForRow(row,model):[];
+   // Una selección de hoy con producción real puede identificar un lote cuyo
+   // modelo ya no aparece en state.tasks (por ejemplo NKD tras una transición
+   // de referencias). En ese caso, usar exclusivamente la instantánea guardada
+   // del mismo modelo seleccionado; nunca inferirlo por EAN/código compartido.
+   if(!currentTasks.length&&selectedToday&&selectedModel&&selectedModel===workLotModel(row.model)&&!activeModels.has(selectedModel)){
+    model=selectedModel;
+    currentTasks=row.tasks;
+   }
+   if(!model||!currentTasks.length)continue;
    const pending=currentTasks.reduce((sum,task)=>sum+Math.max(0,workLotTarget(task)-workLotNumber(task&&task.entregado)),0);
    if(pending<=0)continue;
    const hasDeliveryActivity=workLotHasDeliveryActivity(currentTasks);
-   const selectedToday=workLotBogotaDate(selection.updatedAt||selection.startedAt||'')===today;
    const rowUpdatedToday=workLotBogotaDate(row.updatedAt||'')===today;
    // Aceptar movimientos fechados hoy o una selección/actualización de hoy
    // cuando ya existe entrega acumulada real. Esto cubre registros heredados
