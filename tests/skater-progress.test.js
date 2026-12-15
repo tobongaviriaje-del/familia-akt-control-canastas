@@ -249,8 +249,8 @@ test('encabezado, acceso, favicon y PWA comparten la misma versión del emblema'
 test('el Supervisor recibe las tarjetas detalladas de lote y porcentajes por patinador', () => {
   assert.match(html, /const adminLotCards=isSupervisorView\?'':/);
   assert.match(html, /akt-admin-lot-card/);
-  assert.match(html, /Referencias en trabajo \\('\+op\\.tasks\\.length\\+'/\)/);
-  assert.match(html, /tbody>'\\+referenceRows\\+'<\\/tbody>/);
+  assert.ok(html.includes("Referencias en trabajo ('+op.tasks.length+')"));
+  assert.ok(html.includes("tbody>'+referenceRows+'</tbody>"));
   assert.match(html, /Entrega por patinador/);
   assert.match(html, /<th>Refs\.<\/th><th>Entregadas<\/th><th>Pendientes<\/th>/);
 });
