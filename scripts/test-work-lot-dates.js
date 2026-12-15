@@ -30,6 +30,10 @@ assert.equal(logic.workLotBogotaDateOffset('2026-01-01', -1), '2025-12-31', 'Deb
 assert.equal(logic.workLotBogotaDateOffset('2024-03-01', -1), '2024-02-29', 'Debe manejar año bisiesto');
 
 assert.equal(logic.workLotEventBogotaDate('2026-12-04T10:00:00-05:00'), '2026-12-04', 'Debe reconocer fecha ISO del 4 de diciembre');
+assert.equal(logic.workLotEventBogotaDate('2026-11-27T04:59:59.000Z'), '2026-11-26', 'Los timestamps ISO deben usar el día operativo de Bogotá antes de medianoche local');
+assert.equal(logic.workLotEventBogotaDate('2026-11-27T05:00:01.000Z'), '2026-11-27', 'Los timestamps ISO deben cambiar de día después de medianoche local');
+assert.equal(logic.workLotEventBogotaDate(String(Date.parse('2026-11-27T04:59:59.000Z'))), '2026-11-26', 'Debe reconocer timestamps numéricos en milisegundos');
+assert.equal(logic.workLotEventBogotaDate(String(Math.floor(Date.parse('2026-11-27T04:59:59.000Z')/1000))), '2026-11-26', 'Debe reconocer timestamps numéricos en segundos');
 assert.equal(logic.workLotEventBogotaDate('4/12/2026, 12:00:00 p. m.'), '2026-12-04', 'Debe interpretar fechaHora es-CO del 4 de diciembre');
 assert.equal(logic.workLotEventBogotaDate('5/12/2026, 9:15:00 a. m.'), '2026-12-05', 'Debe interpretar fechaHora es-CO del 5 de diciembre');
 
