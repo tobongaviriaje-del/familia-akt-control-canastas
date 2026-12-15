@@ -202,13 +202,13 @@ function workLotEventBogotaDate(value){
  if(!raw)return '';
  // Una fecha sin hora ya representa el día local guardado; los timestamps
  // ISO se convierten a Bogotá para no confundir el día UTC con el operativo.
- const dateOnly=raw.match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+ const dateOnly=raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
  if(dateOnly)return dateOnly[1]+'-'+dateOnly[2]+'-'+dateOnly[3];
  // Interpretar primero fechas locales es-CO; Date.parse no es fiable para a. m./p. m.
- const local=raw.match(/\\b(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})\\b/);
+ const local=raw.match(/\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/);
  if(local)return local[3]+'-'+String(Number(local[2])).padStart(2,'0')+'-'+String(Number(local[1])).padStart(2,'0');
  // Los timestamps numéricos pueden venir en segundos o milisegundos Unix.
- if(/^\\d{10,13}$/.test(raw)){
+ if(/^\d{10,13}$/.test(raw)){
   const numeric=Number(raw),milliseconds=raw.length<=10?numeric*1000:numeric;
   return workLotBogotaDate(new Date(milliseconds).toISOString());
  }
