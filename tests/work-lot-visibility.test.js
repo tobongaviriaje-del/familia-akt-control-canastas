@@ -187,8 +187,8 @@ test('Coordinación y Supervisor conservan un lote NKD seleccionado y trabajado 
   assert.equal(dashboard.data.lots.length,1,'Debe aparecer el lote NKD 890 cuando fue seleccionado y trabajado hoy.');
   const visible=dashboard.data.lots[0];
   if(expectedRole==='Supervisor'){
-   assert.deepEqual(visible,{model:'NKD',number:890,code:'KK890',percentage:25,skaters:[{name:'Patinador Uno',percentage:25}]});
-   assert.ok(!('tasks' in visible)&&!('id' in visible),'Supervisor solo recibe porcentajes, lote y patinador; no referencias ni cantidades.');
+   assert.deepEqual(visible,{model:'NKD',number:890,code:'KK890',percentage:25,skaters:[{name:'Patinador Uno',percentage:25}],references:['EAN-NKD-890']});
+   assert.ok(!('tasks' in visible)&&!('id' in visible),'Supervisor recibe referencias y porcentajes, pero no tareas completas ni cantidades.');
   }else{
    assert.equal(visible.model,'NKD');
    assert.equal(visible.number,890);
@@ -199,4 +199,45 @@ test('Coordinación y Supervisor conservan un lote NKD seleccionado y trabajado 
  assert.equal(fs.readFileSync(path.join(dataDir,'state.json'),'utf8'),beforeState,'La consulta no debe modificar el estado productivo.');
  assert.equal(fs.readFileSync(path.join(dataDir,'work-lots.json'),'utf8'),beforeLots,'La consulta no debe reescribir ni borrar lotes.');
  assert.equal(fs.readFileSync(path.join(dataDir,'work-lot-selections.json'),'utf8'),beforeSelections,'La consulta no debe modificar selecciones.');
+});
+
+
+test('Supervisor detecta lotes seleccionados hoy en todos los modelos aunque sus referencias guardadas no coincidan con state.tasks',async t=>{
+ const temp=fs.mkdtempSync(path.join(os.tmpdir(),'akt-supervisor-model-detection-'));
+ const dataDir=path.join(temp,'data');fs.mkdirSync(dataDir,{recursive:true});fs.mkdirSync(path.join(temp,'public'));
+ fs.copyFileSync(path.join(repoRoot,'server.js'),path.join(temp,'server.js'));
+ fs.copyFileSync(path.join(repoRoot,'public/icon.svg'),path.join(temp,'public/icon.svg'));
+ const now=new Date(Date.now()-5*60*60*1000).toISOString();
+ const models=['XRS-180','CR4 125','CR4 150','CHR','NKD'];
+ const state={users:{
+  patinador:{pass:'PatinadorTest123',role:'Patinador',name:'Patinador Uno',puestos:['PRE 1']},
+  supervisor:{pass:'SupervisorTest123',role:'Supervisor',name:'Supervisor'}
+ },tasks:models.map((model,index)=>({id:'active-'+index,standardNKD:true,standardMoto:model,codigoLoteOperacion:'CURRENT-'+index,ean:'CURRENT-EAN-'+index,puesto:'PRE 1',cantidad:100,entregado:20}))};
+ const lots=models.map((model,index)=>({id:'saved-'+index,model,number:850+index,updatedAt:now,tasks:[{
+  id:'snapshot-'+index,ean:'OLD-EAN-'+index,puesto:'PRE 1',cantidad:100,entregado:20,numeroReferencia:'REF-'+model,
+  entregas:[{id:'event-'+index,patinador:'Patinador Uno',cantidad:20,fechaHora:now}]
+ }]}));
+ const selections=Object.fromEntries(models.map((model,index)=>['patinador|'+model,{lotId:'saved-'+index,startedAt:now,updatedAt:now}]));
+ const statePath=path.join(dataDir,'state.json'),lotsPath=path.join(dataDir,'work-lots.json'),selectionsPath=path.join(dataDir,'work-lot-selections.json');
+ fs.writeFileSync(statePath,JSON.stringify(state));fs.writeFileSync(lotsPath,JSON.stringify(lots));fs.writeFileSync(selectionsPath,JSON.stringify(selections));
+ const beforeState=fs.readFileSync(statePath,'utf8'),beforeLots=fs.readFileSync(lotsPath,'utf8'),beforeSelections=fs.readFileSync(selectionsPath,'utf8');
+ const port=await freePort(),baseUrl='http://127.0.0.1:'+port;
+ const child=spawn(process.execPath,['server.js'],{cwd:temp,env:{...process.env,PORT:String(port)},stdio:'ignore'});
+ t.after(async()=>{child.kill('SIGTERM');await new Promise(resolve=>{if(child.exitCode!==null)return resolve();child.once('exit',resolve);setTimeout(resolve,1500).unref();});fs.rmSync(temp,{recursive:true,force:true});});
+ await waitForHealth(baseUrl,child);
+ const login=await request(baseUrl,'/api/login',{method:'POST',body:{username:'supervisor',password:'SupervisorTest123'}});
+ assert.equal(login.status,200,JSON.stringify(login.data));
+ const result=await request(baseUrl,'/api/admin/work-lots/progress',{token:login.data.token});
+ assert.equal(result.status,200,JSON.stringify(result.data));
+ assert.deepEqual(result.data.lots.map(lot=>lot.model).sort(),models.slice().sort(),'Debe incluir 180, CR4 125, CR4 150, CHR y NKD cuando cada patinador inició su lote hoy.');
+ for(const model of models){
+  const lot=result.data.lots.find(item=>item.model===model);
+  assert.ok(lot,'Falta el modelo '+model);
+  assert.equal(lot.percentage,20,'Debe conservar el porcentaje real de avance de '+model);
+  assert.ok(lot.references.includes('REF-'+model),'Debe mostrar las referencias activas de '+model);
+  assert.equal(lot.skaters[0].percentage,20,'Debe conservar el porcentaje de entrega del patinador en '+model);
+ }
+ assert.equal(fs.readFileSync(statePath,'utf8'),beforeState,'La consulta Supervisor no debe modificar producción.');
+ assert.equal(fs.readFileSync(lotsPath,'utf8'),beforeLots,'La consulta Supervisor no debe reescribir el historial de lotes.');
+ assert.equal(fs.readFileSync(selectionsPath,'utf8'),beforeSelections,'La consulta Supervisor no debe modificar selecciones.');
 });

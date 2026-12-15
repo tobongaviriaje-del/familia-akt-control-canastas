@@ -612,7 +612,7 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
    // modelo ya no aparece en state.tasks (por ejemplo NKD tras una transición
    // de referencias). En ese caso, usar exclusivamente la instantánea guardada
    // del mismo modelo seleccionado; nunca inferirlo por EAN/código compartido.
-   if(!currentTasks.length&&selectedToday&&selectedModel&&selectedModel===workLotModel(row.model)&&!activeModels.has(selectedModel)){
+   if(!currentTasks.length&&selectedToday&&selectedModel&&selectedModel===workLotModel(row.model)){
     model=selectedModel;
     currentTasks=row.tasks;
    }
@@ -747,7 +747,8 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
      }
      return {name:String(user.name||user.nombre||username),percentage:assignedTotal?Math.min(100,ownDelivered/assignedTotal*100):0};
     }).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name,'es'));
-    return {model:lot.model,number:lot.number,code:lot.codigoLoteOperacion||'',percentage:total?Math.min(100,delivered/total*100):0,skaters};
+    const references=[...new Set(tasks.map(task=>String(task&&(task.numeroReferencia||task.referencia||task.nombreReferencia||task.producto||task.ean)||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
+     return {model:lot.model,number:lot.number,code:lot.codigoLoteOperacion||'',percentage:total?Math.min(100,delivered/total*100):0,skaters,references};
    });
    return sendJson(res,200,{ok:true,soloLectura:true,source:'aggregated-supervisor-dashboard',lots:summaries});
   }
