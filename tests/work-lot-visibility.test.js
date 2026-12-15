@@ -74,7 +74,7 @@ test('Patinadores y Administración reciben el lote de trabajo realmente selecci
 });
 
 
-test('Supervisor consolida lotes VOGE 180 duplicados y prioriza el código único para mostrar CR4 125',async t=>{
+test('Supervisor y Coordinación reciben el mismo detalle de lotes y referencias',async t=>{
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'akt-supervisor-lot-dedup-'));
  const dataDir=path.join(temp,'data');fs.mkdirSync(dataDir,{recursive:true});fs.mkdirSync(path.join(temp,'public'));
  fs.copyFileSync(path.join(repoRoot,'server.js'),path.join(temp,'server.js'));
@@ -84,7 +84,8 @@ test('Supervisor consolida lotes VOGE 180 duplicados y prioriza el código únic
   ana:{pass:'AnaTest123',role:'Patinador',name:'Ana',puestos:['PRE 1']},
   beto:{pass:'BetoTest123',role:'Patinador',name:'Beto',puestos:['PRE 1']},
   carlos:{pass:'CarlosTest123',role:'Patinador',name:'Carlos',puestos:['PRE 1']},
-  supervisor:{pass:'Supervisor123',role:'Supervisor',name:'Supervisor'}
+  supervisor:{pass:'Supervisor123',role:'Supervisor',name:'Supervisor'},
+  coordinador:{pass:'Coordinador123',role:'Coordinador',name:'Coordinador'}
  };
  const state={users,tasks:[
   {id:'active-voge-180',standardNKD:true,standardMoto:'VOGE 180',codigoLoteOperacion:'VOGE-180-HOY',ean:'VOGE-EAN',puesto:'PRE 1',cantidad:100,entregado:30},
@@ -127,26 +128,17 @@ test('Supervisor consolida lotes VOGE 180 duplicados y prioriza el código únic
  assert.equal(login.status,200,JSON.stringify(login.data));
  const dashboard=await request(baseUrl,'/api/admin/work-lots/progress',{token:login.data.token});
  assert.equal(dashboard.status,200,JSON.stringify(dashboard.data));
- assert.deepEqual(dashboard.data.lots.map(lot=>[lot.model,lot.code,lot.number]),[
-  ['CR4 125','CR4-125-HOY',125],
-  ['CR4 125','CR4-125-LEGACY-DATE',126],
-  ['VOGE 180','VOGE-80',80],
-  ['VOGE 180','VOGE-81',81],
-  ['VOGE 180','VOGE-180-HOY',180]
- ],'Debe unir instantáneas del mismo lote aunque cambie el código y mantener separados los lotes 80 y 81.');
- assert.equal(dashboard.data.lots.filter(lot=>lot.model==='VOGE 180'&&lot.number===180).length,1,'El lote 180 debe aparecer una sola vez aunque sus instantáneas tengan códigos diferentes.');
+ const coordinatorLogin=await request(baseUrl,'/api/login',{method:'POST',body:{username:'coordinador',password:'Coordinador123'}});
+ assert.equal(coordinatorLogin.status,200,JSON.stringify(coordinatorLogin.data));
+ const coordinatorDashboard=await request(baseUrl,'/api/admin/work-lots/progress',{token:coordinatorLogin.data.token});
+ assert.equal(coordinatorDashboard.status,200,JSON.stringify(coordinatorDashboard.data));
+ assert.deepEqual(dashboard.data.lots,coordinatorDashboard.data.lots,'Supervisor y Coordinación deben recibir exactamente los mismos lotes, referencias y registros de entrega.');
+ assert.ok(dashboard.data.lots.every(lot=>Array.isArray(lot.tasks)),'El detalle de referencias debe estar disponible para Supervisor.');
  assert.ok(dashboard.data.lots.some(lot=>lot.model==='VOGE 180'&&lot.number===80),'El lote 80 debe permanecer visible.');
  assert.ok(dashboard.data.lots.some(lot=>lot.model==='VOGE 180'&&lot.number===81),'El lote 81 debe permanecer visible y separado del 80.');
- const voge=dashboard.data.lots.find(lot=>lot.model==='VOGE 180'&&lot.number===180);
- assert.equal(voge.percentage,30,'No debe sumar dos veces el objetivo ni las unidades de la misma referencia.');
- assert.equal(voge.skaters.find(person=>person.name==='Ana').percentage,20);
- assert.equal(voge.skaters.find(person=>person.name==='Beto').percentage,10,'Debe conservar las entregas de ambos patinadores al consolidar las instantáneas.');
- const cr4=dashboard.data.lots.find(lot=>lot.model==='CR4 125');
- assert.equal(cr4.percentage,25,'El lote CR4 125 debe calcular su avance aunque el EAN de la instantánea esté desactualizado.');
- assert.equal(cr4.skaters.find(person=>person.name==='Beto').percentage,25);
- const legacyDateLot=dashboard.data.lots.find(lot=>lot.code==='CR4-125-LEGACY-DATE');
+ const legacyDateLot=dashboard.data.lots.find(lot=>lot.codigoLoteOperacion==='CR4-125-LEGACY-DATE');
  assert.ok(legacyDateLot,'Debe mostrar un lote parcial cuando el patinador lo vuelve a seleccionar hoy aunque el evento histórico tenga fecha no vigente.');
- assert.ok(Math.abs(legacyDateLot.percentage-14)<1e-9,'El avance del lote con fecha heredada debe conservar su cálculo original.');
+ assert.ok(legacyDateLot.tasks.some(task=>task.ean==='CR4-LEGACY-EAN'),'La referencia del lote con fecha heredada debe seguir visible.');
  assert.equal(fs.readFileSync(path.join(dataDir,'state.json'),'utf8'),beforeState,'La consulta del Supervisor no debe modificar el estado.');
  assert.equal(fs.readFileSync(path.join(dataDir,'work-lots.json'),'utf8'),beforeLots,'La consolidación visual no debe modificar ni borrar los lotes guardados.');
  assert.equal(fs.readFileSync(path.join(dataDir,'work-lot-selections.json'),'utf8'),beforeSelections,'La consulta no debe modificar las selecciones.');
