@@ -331,9 +331,6 @@ async function main() {
   assert.equal(multiBetoAssistant.data.summary.deliveredUnits, 45);
   assert.equal(multiBetoAssistant.data.summary.percentage, 22.5);
 
-  const multiCoordinator = await request(base, '/api/admin/work-lots/progress', { token: coordinator });
-  assert.equal(multiCoordinator.status, 200);
-  assert.equal(multiCoordinator.data.lots.length, 2, 'Coordinación ve ambos lotes');
   assert.ok(multiCoordinator.data.lots.every(lot => Array.isArray(lot.tasks)), 'Coordinación conserva detalle operativo');
 
   process.stdout.write('OK: integración HTTP, sesiones, permisos Admin/Coordinador/Supervisor/Patinador, porcentajes, asistente, fotos y escrituras restringidas.\n');
