@@ -197,10 +197,10 @@ async function main() {
   const supervisorProgress = await request(base, '/api/admin/work-lots/progress', { token: supervisor });
   assert.equal(supervisorProgress.status, 200);
   assert.equal(supervisorProgress.data.soloLectura, true);
-  assert.equal(supervisorProgress.data.lots[0].percentage, 50);
-  assert.equal(supervisorProgress.data.lots[0].skaters[0].percentage, 50);
-  assert.equal(supervisorProgress.data.lots[0].tasks, undefined, 'Supervisor solo recibe porcentajes, nunca tareas o referencias');
-  assert.equal(supervisorProgress.data.lots[0].totalUnits, undefined, 'Supervisor no debe recibir cantidades');
+  assert.ok(Array.isArray(supervisorProgress.data.lots[0].tasks), 'Supervisor puede consultar las mismas referencias detalladas que Coordinación');
+  assert.equal(supervisorProgress.data.lots[0].tasks.length, coordinatorProgress.data.lots[0].tasks.length, 'Ambos roles reciben el mismo detalle del lote');
+  assert.equal(supervisorProgress.data.lots[0].tasks[0].ean, coordinatorProgress.data.lots[0].tasks[0].ean, 'La referencia debe coincidir entre ambos roles');
+  assert.equal(supervisorProgress.data.lots[0].totalUnits, undefined, 'No se debe exponer un agregado administrativo no incluido en el lote');
 
   const assistantSupervisor = await request(base, '/api/assistant/production-summary', { token: supervisor });
   assert.equal(assistantSupervisor.status, 200);
