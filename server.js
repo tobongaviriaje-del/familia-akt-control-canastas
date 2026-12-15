@@ -637,9 +637,12 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
    const hasDeliveryActivity=workLotHasDeliveryActivity(currentTasks);
    const rowUpdatedToday=workLotBogotaDate(row.updatedAt||'')===today;
    // Un lote completo solo permanece visible el día en que tuvo producción
-   // real. La selección reciente entre jornadas mantiene únicamente lotes pendientes.
+   // real o fue actualizado al registrar esa entrega. Una selección sin movimiento
+   // nuevo no puede volver a mostrar un lote que se completó en una jornada anterior.
    const productionToday=workLotHasPositiveProductionOnDate(currentTasks,today);
-   const workedToday=productionToday||((selectedToday||rowUpdatedToday)&&hasDeliveryActivity)||(!completed&&selectedRecently);
+   const workedToday=completed
+    ?productionToday||(rowUpdatedToday&&hasDeliveryActivity)
+    :productionToday||((selectedToday||rowUpdatedToday)&&hasDeliveryActivity)||selectedRecently;
    if(!workedToday)continue;
    const lotId=String(row.id);
    if(!activeByLot.has(lotId))activeByLot.set(lotId,{row,model,patinadores:new Set(),startedAt:selection.startedAt||null,currentTasks});
