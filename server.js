@@ -608,7 +608,7 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
    const selectedToday=workLotBogotaDate(selection.updatedAt||selection.startedAt||'')===today;
    // Mantener visible una selección reciente aunque el turno cruce medianoche.
    // La ventana acotada evita reactivar lotes antiguos que quedaron seleccionados.
-   const selectionTimestamp=Date.parse(selection.updatedAt||selection.startedAt||'');
+   const selectionTimestamp=Date.parse(selection.startedAt||'');
    const selectionAge=Date.now()-selectionTimestamp;
    const selectedRecently=Number.isFinite(selectionTimestamp)&&selectionAge>=-5*60*1000&&selectionAge<=36*60*60*1000;
    let model=resolveActiveModelForRow(row);
@@ -633,7 +633,7 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
    const workedToday=workLotHasPositiveProductionOnDate(currentTasks,today)||selectedRecently||((selectedToday||rowUpdatedToday)&&hasDeliveryActivity)||workedDec4Or5;
    if(!workedToday)continue;
    const lotId=String(row.id);
-   if(!activeByLot.has(lotId))activeByLot.set(lotId,{row,model,patinadores:new Set(),startedAt:selection.startedAt||selection.updatedAt||null,currentTasks});
+   if(!activeByLot.has(lotId))activeByLot.set(lotId,{row,model,patinadores:new Set(),startedAt:selection.startedAt||null,currentTasks});
    const entry=activeByLot.get(lotId);
    entry.patinadores.add(String(patinador.name||username));
    if(selection.startedAt&&(!entry.startedAt||String(selection.startedAt)<String(entry.startedAt)))entry.startedAt=selection.startedAt;
