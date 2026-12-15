@@ -606,13 +606,18 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
    if(!row||!Array.isArray(row.tasks)||!row.tasks.length)continue;
    const selectedModel=workLotModel(selectionKey.slice(split+1));
    const selectedToday=workLotBogotaDate(selection.updatedAt||selection.startedAt||'')===today;
+   // Mantener visible una selección reciente aunque el turno cruce medianoche.
+   // La ventana acotada evita reactivar lotes antiguos que quedaron seleccionados.
+   const selectionTimestamp=Date.parse(selection.updatedAt||selection.startedAt||'');
+   const selectionAge=Date.now()-selectionTimestamp;
+   const selectedRecently=Number.isFinite(selectionTimestamp)&&selectionAge>=-5*60*1000&&selectionAge<=36*60*60*1000;
    let model=resolveActiveModelForRow(row);
    let currentTasks=model?currentTasksForRow(row,model):[];
    // Una selección de hoy con producción real puede identificar un lote cuyo
    // modelo ya no aparece en state.tasks (por ejemplo NKD tras una transición
    // de referencias). En ese caso, usar exclusivamente la instantánea guardada
    // del mismo modelo seleccionado; nunca inferirlo por EAN/código compartido.
-   if(!currentTasks.length&&selectedToday&&selectedModel&&selectedModel===workLotModel(row.model)&&!activeModels.has(selectedModel)){
+   if(!currentTasks.length&&(selectedToday||selectedRecently)&&selectedModel&&selectedModel===workLotModel(row.model)&&!activeModels.has(selectedModel)){
     model=selectedModel;
     currentTasks=row.tasks;
    }
@@ -625,7 +630,7 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
    // cuando ya existe entrega acumulada real. Esto cubre registros heredados
    // cuya fecha de evento no se puede interpretar, sin reactivar lotes antiguos.
    const workedDec4Or5=workLotHasPositiveProductionOnDate(currentTasks,'2026-12-04')||workLotHasPositiveProductionOnDate(currentTasks,'2026-12-05');
-   const workedToday=workLotHasPositiveProductionOnDate(currentTasks,today)||((selectedToday||rowUpdatedToday)&&hasDeliveryActivity)||workedDec4Or5;
+   const workedToday=workLotHasPositiveProductionOnDate(currentTasks,today)||selectedRecently||((selectedToday||rowUpdatedToday)&&hasDeliveryActivity)||workedDec4Or5;
    if(!workedToday)continue;
    const lotId=String(row.id);
    if(!activeByLot.has(lotId))activeByLot.set(lotId,{row,model,patinadores:new Set(),startedAt:selection.startedAt||selection.updatedAt||null,currentTasks});
@@ -660,97 +665,6 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
     const code=String(row.codigoLoteOperacion||'').trim().toUpperCase()||(taskCodes.length===1?taskCodes[0]:'');
     return {id:String(row.id),model,number:workLotNumber(row.number),codigoLoteOperacion:code,createdAt:row.createdAt||null,updatedAt:row.updatedAt||null,completedAt:row.completedAt||null,startedAt,active:true,completed:false,activePatinadores:[...patinadores].sort((a,b)=>a.localeCompare(b,'es')),tasks};
    }).sort((a,b)=>a.model.localeCompare(b.model,'es')||a.number-b.number);
-   if(viewer.role==='Supervisor'){
-   // Consolidar instantáneas repetidas de la misma operación/lote sin duplicar referencias.
-   // El número forma parte de la identidad para mantener separados lotes reales distintos.
-   const supervisorGroups=new Map();
-   for(const lot of lots){
-    // El número identifica el lote dentro de cada modelo. El código puede variar
-    // entre instantáneas históricas de la misma operación y no debe crear otra tarjeta.
-    const number=workLotNumber(lot.number);
-    const identity=number>0?[lot.model,number].join('|'):'id|'+String(lot.id);
-    if(!supervisorGroups.has(identity))supervisorGroups.set(identity,{lot,rows:[]});
-    supervisorGroups.get(identity).rows.push(lot);
-   }
-   const supervisorLots=[...supervisorGroups.values()].map(group=>{
-    // Elegir el código más repetido; en empate, el de la instantánea más reciente.
-    const codeStats=new Map();
-    for(const sourceLot of group.rows){
-     const code=String(sourceLot.codigoLoteOperacion||'').trim().toUpperCase();
-     if(!code)continue;
-     const stat=codeStats.get(code)||{count:0,updatedAt:''};
-     stat.count++;
-     stat.updatedAt=String(sourceLot.updatedAt||'')>stat.updatedAt?String(sourceLot.updatedAt||''):stat.updatedAt;
-     codeStats.set(code,stat);
-    }
-    const canonicalCode=[...codeStats.entries()].sort((a,b)=>b[1].count-a[1].count||b[1].updatedAt.localeCompare(a[1].updatedAt))[0]?.[0]||String(group.lot.codigoLoteOperacion||'').trim().toUpperCase();
-    const representative=group.rows.find(sourceLot=>String(sourceLot.codigoLoteOperacion||'').trim().toUpperCase()===canonicalCode)||group.lot;
-    const byReference=new Map();
-    for(const sourceLot of group.rows){
-     for(const task of Array.isArray(sourceLot.tasks)?sourceLot.tasks:[]){
-      const ean=String(task&&task.ean||'').trim().toUpperCase().replace(/\s+/g,'');
-      const position=workLotPosition(task&&task.puesto);
-      // Dentro del mismo modelo+número, el código de operación no forma parte
-      // de la identidad de una referencia: puede estar desactualizado en la copia.
-      const referenceKey=ean&&position?[ean,position].join('|'):'id|'+String(task&&task.id||'');
-      if(!byReference.has(referenceKey))byReference.set(referenceKey,[]);
-      byReference.get(referenceKey).push(task);
-     }
-    }
-    const tasks=[...byReference.values()].map(variants=>{
-     const best=variants.reduce((chosen,task)=>workLotNumber(task&&task.entregado)>workLotNumber(chosen&&chosen.entregado)?task:chosen,variants[0]);
-     const uniqueEvents=new Map(),uniqueCorrections=new Map();
-     for(const task of variants){
-      const events=[...(Array.isArray(task&&task.entregas)?task.entregas:[]),...(task&&task.entrega&&typeof task.entrega==='object'?[task.entrega]:[])];
-      for(const event of events){
-       if(!event||typeof event!=='object')continue;
-       const signature=String(event.id||'')||JSON.stringify([event.patinador||event.username||event.usuario||event.nombrePatinador||event.nombre,event.cantidad,event.fechaHora,event.metodo,event.numeroOperacion,event.observaciones,event.canastasFisicas,event.turno]);
-       if(!uniqueEvents.has(signature))uniqueEvents.set(signature,event);
-      }
-      for(const correction of Array.isArray(task&&task.correcciones)?task.correcciones:[]){
-       if(!correction||typeof correction!=='object')continue;
-       const signature=String(correction.id||'')||JSON.stringify(correction);
-       if(!uniqueCorrections.has(signature))uniqueCorrections.set(signature,correction);
-      }
-     }
-     const events=[...uniqueEvents.values()],corrections=[...uniqueCorrections.values()];
-     const target=Math.max(...variants.map(task=>Math.max(0,workLotTarget(task))));
-     const eventUnits=events.reduce((sum,event)=>sum+Math.max(0,workLotNumber(event&&event.cantidad)),0);
-     const correctionUnits=corrections.reduce((sum,event)=>sum+Math.max(0,workLotNumber(event&&event.unidades)),0);
-     const recorded=Math.max(...variants.map(task=>Math.max(0,workLotNumber(task&&task.entregado))));
-     return {...best,entregado:Math.min(target,Math.max(recorded,Math.max(0,eventUnits-correctionUnits))),entregas:events,entrega:null,correcciones:corrections};
-    });
-    return {...representative,codigoLoteOperacion:canonicalCode,tasks};
-   });
-   const summaries=supervisorLots.map(lot=>{
-    const tasks=Array.isArray(lot.tasks)?lot.tasks:[];
-    const total=tasks.reduce((sum,task)=>sum+Math.max(0,workLotTarget(task)),0);
-    const delivered=tasks.reduce((sum,task)=>sum+Math.min(Math.max(0,workLotTarget(task)),Math.max(0,workLotNumber(task&&task.entregado))),0);
-    const skaters=Object.entries(users).filter(([,user])=>user&&user.role==='Patinador').map(([username,user])=>{
-     const assigned=tasks.filter(task=>workLotUserCanTask(user,username,task));
-     if(!assigned.length)return null;
-     const identities=new Set([username,user.name,user.nombre].map(workLotNorm).filter(Boolean));
-     let assignedTotal=0,ownDelivered=0;
-     for(const task of assigned){
-      const target=Math.max(0,workLotTarget(task));
-      assignedTotal+=target;
-      const seen=new Set(),events=[...(Array.isArray(task.entregas)?task.entregas:[]),...(task.entrega&&typeof task.entrega==='object'?[task.entrega]:[])];
-      const ownUnits=events.filter(event=>{
-       if(!event||typeof event!=='object')return false;
-       const signature=String(event.id||'')||JSON.stringify([event.patinador||event.username||event.usuario||event.nombrePatinador||event.nombre,event.cantidad,event.fechaHora,event.metodo,event.numeroOperacion,event.observaciones,event.canastasFisicas,event.turno]);
-       if(seen.has(signature))return false;
-       seen.add(signature);
-       const responsible=workLotNorm(event.patinador||event.username||event.usuario||event.nombrePatinador||event.nombre);
-       return identities.has(responsible);
-      }).reduce((sum,event)=>sum+Math.max(0,workLotNumber(event.cantidad)),0);
-      ownDelivered+=Math.min(target,ownUnits);
-     }
-     return {name:String(user.name||user.nombre||username),percentage:assignedTotal?Math.min(100,ownDelivered/assignedTotal*100):0};
-    }).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name,'es'));
-    return {model:lot.model,number:lot.number,code:lot.codigoLoteOperacion||'',percentage:total?Math.min(100,delivered/total*100):0,skaters};
-   });
-   return sendJson(res,200,{ok:true,soloLectura:true,source:'aggregated-supervisor-dashboard',lots:summaries});
-  }
   return sendJson(res,200,{ok:true,soloLectura:true,source:'patinador-selections+work-lots',lots});
  }catch(e){console.error('Error consultando avance de patinadores:',e);return sendJson(res,503,{ok:false,error:'No se pudieron leer los lotes de trabajo. No se modificó ningún dato.'});}
 }
