@@ -221,7 +221,7 @@ test('CHR entra en el comparativo individual y conserva sus entregas por patinad
 test('Supervisor y Coordinación consultan las mismas referencias con permisos de solo lectura', () => {
   assert.match(html, /const isSupervisor=current\.role==='Supervisor'/);
   assert.match(html, /const limitedRole=isSupervisor/);
-  assert.match(html, /const isSupervisorView=false/);
+  assert.match(html, /const isSupervisorView=isSupervisor/);
   assert.ok(html.includes("isSupervisorView?'':'<th>Refs.</th><th>Entregadas</th><th>Pendientes</th>'"));
   assert.match(html, /const adminLotCards=isSupervisorView\?'':/);
 });
@@ -259,5 +259,5 @@ test('el Supervisor conserva un panel simplificado, sin acciones administrativas
   assert.match(html, /const limitedRole=isSupervisor/);
   assert.match(html, /#appView\.akt-limited-view> :not\(#patinadorProgressPanel\)\{display:none!important\}/);
   assert.match(html, /cargarDatosProgresoPatinadores\(true\)/);
-  assert.match(html, /const isSupervisorView=false/);
+  assert.match(html, /const isSupervisorView=isSupervisor/);
 });
