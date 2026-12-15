@@ -32,7 +32,7 @@ test('Patinadores y Administración reciben el lote de trabajo realmente selecci
  const lots=[
   {id:'chr-old-1',model:'CHR',number:1,codigoLoteOperacion:'CHR-OLD',createdAt:old,updatedAt:old,tasks:[{id:'old1',codigoLoteOperacion:'CHR-OLD',ean:'EAN-OLD',puesto:'PRE 1',cantidad:80,entregado:10,entregas:[{cantidad:10,fechaHora:'4/12/2026, 12:00:00 p. m.'}]}]},
   {id:'chr-expired-0',model:'CHR',number:0,codigoLoteOperacion:'CHR-EXPIRED',createdAt:old,updatedAt:old,tasks:[{id:'expired0',codigoLoteOperacion:'CHR-EXPIRED',ean:'EAN-EXPIRED',puesto:'PRE 1',cantidad:80,entregado:10,entregas:[{cantidad:10,fechaHora:'15/1/2024, 12:00:00 p. m.'}]}]},
-  {id:'chr-complete-4',model:'CHR',number:4,codigoLoteOperacion:'CHR-COMPLETE',createdAt:exceptionDate,updatedAt:now,tasks:[{id:'complete4',codigoLoteOperacion:'CHR-COMPLETE',ean:'EAN-COMPLETE',puesto:'PRE 1',cantidad:80,entregado:80}]},
+  {id:'chr-complete-4',model:'CHR',number:4,codigoLoteOperacion:'CHR-COMPLETE',createdAt:exceptionDate,updatedAt:now,tasks:[{id:'complete4',codigoLoteOperacion:'CHR-COMPLETE',ean:'EAN-COMPLETE',puesto:'PRE 1',cantidad:80,entregado:80,entregas:[{cantidad:80,fechaHora:now}]}]},
   {id:'chr-worked-dec-5',model:'CHR',number:8,codigoLoteOperacion:'CHR-DEC-5',createdAt:old,updatedAt:old,tasks:[{id:'workeddec5',codigoLoteOperacion:'CHR-DEC-5',puesto:'PRE 1',cantidad:80,entregado:10,entregas:[{cantidad:10,fechaHora:'5/12/2026, 9:15:00 a. m.'}]}]},
   {id:'chr-created-december-but-not-worked',model:'CHR',number:6,codigoLoteOperacion:'CHR-NOT-WORKED',createdAt:exceptionDate,updatedAt:old,tasks:[{id:'notworked',codigoLoteOperacion:'CHR-NOT-WORKED',puesto:'PRE 1',cantidad:80,entregado:10,entregas:[{cantidad:10,fechaHora:'15/1/2024, 12:00:00 p. m.'}]}]},
   {id:'chr-today-2',model:'CHR',number:2,updatedAt:now,tasks:[{id:'today2',puesto:'PRE 1',cantidad:80,entregado:10}]},
@@ -60,7 +60,7 @@ test('Patinadores y Administración reciben el lote de trabajo realmente selecci
  assert.equal(adminLogin.status,200,JSON.stringify(adminLogin.data));
  const dashboard=await request(baseUrl,'/api/admin/work-lots/progress',{token:adminLogin.data.token});
  assert.equal(dashboard.status,200,JSON.stringify(dashboard.data));
- assert.deepEqual(dashboard.data.lots.map(x=>x.id),['chr-old-1','chr-today-3','chr-worked-dec-5','mislabeled-nkd-kk888'],'Debe conservar visibles los lotes parciales con producción del 4 y 5 de diciembre hasta completar, mostrar la producción de hoy y ocultar parciales antiguos sin actividad reciente y lotes completados.');
+ assert.deepEqual(dashboard.data.lots.map(x=>x.id),['chr-today-3','chr-complete-4','mislabeled-nkd-kk888'],'Debe mostrar los lotes trabajados hoy, incluso si llegaron al 100%, y ocultar lotes de jornadas anteriores aunque tengan entregas parciales.');
  assert.ok(!dashboard.data.lots.some(x=>x.id==='cr4-stale-1'),'Una selección marcada hoy sin movimientos reales de producción no debe activar un lote antiguo.');
  const correctedModel=dashboard.data.lots.find(x=>x.id==='mislabeled-nkd-kk888');
  assert.equal(correctedModel.model,'NKD','El código de operación único debe resolver NKD aunque la ficha histórica tenga un modelo incorrecto y el EAN de la instantánea esté desactualizado.');
