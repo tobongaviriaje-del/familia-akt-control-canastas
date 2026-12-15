@@ -86,7 +86,7 @@ test('el comparativo consulta los lotes reales del servidor y no depende solo de
   assert.match(html, /skaterWorkLotProgressLoadedAt/);
   assert.match(html, /Date\.now\(\)-skaterWorkLotProgressLoadedAt<15000/);
   assert.match(html, /combinarTareasProgreso\(lotTasks\)/);
-  assert.match(html, /const adminLotCards=isSupervisor\?'':/);
+  assert.match(html, /const adminLotCards=isSupervisorView\?'':/);
   assert.match(html, /Entrega por patinador/);
   assert.match(server, /if\(p==='\/api\/admin\/work-lots\/progress'&&req\.method==='GET'\)/);
   assert.match(server, /source:'patinador-selections\+work-lots',lots/);
@@ -218,10 +218,12 @@ test('CHR entra en el comparativo individual y conserva sus entregas por patinad
   assert.equal(summary.pct, 40);
 });
 
-test('la vista de Supervisor solo muestra patinador, modelo, lote y porcentaje de entrega', () => {
+test('Supervisor y Coordinación consultan las mismas referencias con permisos de solo lectura', () => {
   assert.match(html, /const isSupervisor=current\.role==='Supervisor'/);
-  assert.ok(html.includes("isSupervisor?'':'<th>Refs.</th><th>Entregadas</th><th>Pendientes</th>'"));
-  assert.match(html, /!isSupervisor&&selected\?/);
+  assert.match(html, /const limitedRole=isSupervisor/);
+  assert.match(html, /const isSupervisorView=false/);
+  assert.ok(html.includes("isSupervisorView?'':'<th>Refs.</th><th>Entregadas</th><th>Pendientes</th>'"));
+  assert.match(html, /const adminLotCards=isSupervisorView\?'':/);
 });
 
 
@@ -244,22 +246,18 @@ test('encabezado, acceso, favicon y PWA comparten la misma versión del emblema'
   assert.ok(!logo.includes('data:image/jpeg;base64,'));
 });
 
-test('los lotes del Supervisor aparecen plegados y se despliegan al tocar su encabezado', () => {
-  assert.match(html, /<details class="akt-active-lot"><summary class="akt-lot-summary">/);
-  assert.match(html, /<div class="akt-lot-details"><div class="akt-role-row"><span>Avance del lote<\/span>/);
-  assert.match(html, /#appView\.cc-supervisor-view \.akt-active-lot summary\{list-style:none;cursor:pointer/);
-  assert.match(html, /#appView\.cc-supervisor-view \.akt-active-lot\[open\] \.akt-lot-toggle/);
-  assert.ok(!html.includes('<details class="akt-active-lot" open'));
+test('el Supervisor recibe las tarjetas detalladas de lote y porcentajes por patinador', () => {
+  assert.match(html, /const adminLotCards=isSupervisorView\?'':/);
+  assert.match(html, /akt-admin-lot-card/);
+  assert.ok(html.includes("Referencias en trabajo ('+op.tasks.length+')"));
+  assert.ok(html.includes("tbody>'+referenceRows+'</tbody>"));
+  assert.match(html, /Entrega por patinador/);
+  assert.match(html, /<th>Refs\.<\/th><th>Entregadas<\/th><th>Pendientes<\/th>/);
 });
 
-test('el Supervisor dispone de un filtro funcional por lote individual sin exponer herramientas administrativas', () => {
-  assert.match(html, /function toggleFiltroLotesSupervisor\(\)/);
-  assert.match(html, /function cambiarFiltroModeloSupervisor\(value\)/);
-  assert.ok(html.includes(`aria-expanded="'+supervisorLotFilterOpen+'"`));
-  assert.match(html, /Filtrar por lote/);
-  assert.match(html, /const visibleLots=skaterWorkLotProgress\.filter/);
-  assert.match(html, /const lotFilterKey=lot=>String\(lot\.id/);
-  assert.match(html, /Todos los lotes/);
-  assert.match(html, /lot\.code\?String\(lot\.code\)/);
-  assert.match(html, /#appView\.cc-supervisor-view \.akt-supervisor-filter/);
+test('el Supervisor conserva un panel simplificado, sin acciones administrativas y con actualización de datos', () => {
+  assert.match(html, /const limitedRole=isSupervisor/);
+  assert.match(html, /#appView\.akt-limited-view> :not\(#patinadorProgressPanel\)\{display:none!important\}/);
+  assert.match(html, /cargarDatosProgresoPatinadores\(true\)/);
+  assert.match(html, /const isSupervisorView=false/);
 });
