@@ -187,8 +187,8 @@ test('Coordinación y Supervisor conservan un lote NKD seleccionado y trabajado 
   assert.equal(dashboard.data.lots.length,1,'Debe aparecer el lote NKD 890 cuando fue seleccionado y trabajado hoy.');
   const visible=dashboard.data.lots[0];
   if(expectedRole==='Supervisor'){
-   assert.deepEqual(visible,{model:'NKD',number:890,code:'KK890',percentage:25,skaters:[{name:'Patinador Uno',percentage:25}]});
-   assert.ok(!('tasks' in visible)&&!('id' in visible),'Supervisor solo recibe porcentajes, lote y patinador; no referencias ni cantidades.');
+   assert.deepEqual(visible,{model:'NKD',number:890,code:'KK890',percentage:25,skaters:[{name:'Patinador Uno',percentage:25}],references:['EAN-NKD-890']});
+   assert.ok(!('tasks' in visible)&&!('id' in visible),'Supervisor recibe referencias y porcentajes, pero no tareas completas ni cantidades.');
   }else{
    assert.equal(visible.model,'NKD');
    assert.equal(visible.number,890);
