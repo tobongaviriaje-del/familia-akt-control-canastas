@@ -642,9 +642,10 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
    // Excepción histórica aprobada: lotes parciales trabajados el 4 o 5 de diciembre
    // permanecen visibles hasta completar; no reactiva lotes completos antiguos.
    const workedDec4Or5=!completed&&(workLotHasPositiveProductionOnDate(currentTasks,'2026-12-04')||workLotHasPositiveProductionOnDate(currentTasks,'2026-12-05'));
-   const workedToday=completed
-    ?productionToday||(rowUpdatedToday&&hasDeliveryActivity)
-    :productionToday||((selectedToday||rowUpdatedToday)&&hasDeliveryActivity)||selectedRecently||workedDec4Or5;
+   // La selección o actualización de una ficha no es producción.
+   // Solo un movimiento positivo fechado hoy activa un lote; se conserva la
+   // excepción aprobada para lotes parciales del 4 y 5 de diciembre.
+   const workedToday=productionToday||(!completed&&workedDec4Or5);
    if(!workedToday)continue;
    const lotId=String(row.id);
    if(!activeByLot.has(lotId))activeByLot.set(lotId,{row,model,patinadores:new Set(),startedAt:selection.startedAt||null,currentTasks});
