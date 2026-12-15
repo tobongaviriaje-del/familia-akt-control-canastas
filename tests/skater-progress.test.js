@@ -259,5 +259,5 @@ test('el Supervisor conserva un panel simplificado, sin acciones administrativas
   assert.match(html, /const limitedRole=isSupervisor/);
   assert.match(html, /#appView\.akt-limited-view> :not\(#patinadorProgressPanel\)\{display:none!important\}/);
   assert.match(html, /cargarDatosProgresoPatinadores\(true\)/);
-  assert.match(html, /const isSupervisorView=false/);
+  assert.match(html, /const isSupervisorView=isSupervisor/);
 });
