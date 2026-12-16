@@ -86,6 +86,9 @@ function multiFixture() {
   }, null, 2));
   const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
   const closedHistoricalTask = makeTask('nkd-closed-yesterday', 'NKD', 'KK710', '770000000099', 'PRE 3', 'Ana', 40, 40);
+  // El lote histórico se completó ayer; su evento no debe fecharse hoy por accidente.
+  closedHistoricalTask.entregas = [{ ...closedHistoricalTask.entregas[0], fechaHora: yesterday }];
+  closedHistoricalTask.entrega = { ...closedHistoricalTask.entrega, fechaHora: yesterday };
   fs.writeFileSync(path.join(tempDir, 'work-lots.json'), JSON.stringify([
     { id: 'lot-nkd-closed', model: 'NKD', number: 710, codigoLoteOperacion: 'KK710', createdAt: yesterday, updatedAt: yesterday, completedAt: yesterday, tasks: [closedHistoricalTask] },
     { id: 'lot-nkd', model: 'NKD', number: 711, codigoLoteOperacion: 'KK711', createdAt: today, updatedAt: today, tasks: nkdTasks },
@@ -197,9 +200,10 @@ async function main() {
   const supervisorProgress = await request(base, '/api/admin/work-lots/progress', { token: supervisor });
   assert.equal(supervisorProgress.status, 200);
   assert.equal(supervisorProgress.data.soloLectura, true);
-  assert.ok(Array.isArray(supervisorProgress.data.lots[0].tasks), 'Supervisor puede consultar las mismas referencias detalladas que Coordinación');
-  assert.equal(supervisorProgress.data.lots[0].tasks.length, coordinatorProgress.data.lots[0].tasks.length, 'Ambos roles reciben el mismo detalle del lote');
-  assert.equal(supervisorProgress.data.lots[0].tasks[0].ean, coordinatorProgress.data.lots[0].tasks[0].ean, 'La referencia debe coincidir entre ambos roles');
+  assert.equal(supervisorProgress.data.role, 'Supervisor');
+  assert.equal(supervisorProgress.data.lots[0].tasks, undefined, 'Supervisor no debe recibir referencias ni tareas individuales');
+  assert.equal(typeof supervisorProgress.data.lots[0].percentage, 'number', 'Supervisor recibe el porcentaje de avance del lote');
+  assert.deepEqual(supervisorProgress.data.lots[0].patinadores, [{ name: 'Ana', percentage: 50 }], 'Supervisor recibe únicamente el porcentaje de entrega por patinador');
   assert.equal(supervisorProgress.data.lots[0].totalUnits, undefined, 'No se debe exponer un agregado administrativo no incluido en el lote');
 
   const assistantSupervisor = await request(base, '/api/assistant/production-summary', { token: supervisor });
@@ -306,11 +310,12 @@ async function main() {
   assert.ok(nkdSummary && chrSummary, 'Deben aparecer NKD y CHR');
   const multiCoordinator = await request(base, '/api/admin/work-lots/progress', { token: coordinator });
   assert.equal(multiCoordinator.status, 200);
-  assert.deepEqual(multiSupervisor.data.lots, multiCoordinator.data.lots, 'Supervisor y Coordinación reciben los mismos lotes y referencias para NKD y CHR');
-  assert.equal(nkdSummary.tasks.length, 2, 'Supervisor debe ver las dos referencias activas de NKD');
-  assert.equal(chrSummary.tasks.length, 2, 'Supervisor debe ver las dos referencias activas de CHR');
-  assert.ok(nkdSummary.tasks.every(task => task.ean), 'Las referencias de NKD deben conservar sus EAN');
-  assert.ok(chrSummary.tasks.every(task => task.ean), 'Las referencias de CHR deben conservar sus EAN');
+  assert.ok(multiSupervisor.data.lots.every(lot => lot.tasks === undefined), 'Supervisor no recibe tareas ni referencias individuales');
+  assert.ok(multiCoordinator.data.lots.every(lot => Array.isArray(lot.tasks)), 'Coordinación conserva el detalle operativo de NKD y CHR');
+  assert.deepEqual(nkdSummary.patinadores, [{ name: 'Ana', percentage: 50 }, { name: 'Beto', percentage: 20 }], 'Supervisor recibe el porcentaje de entrega por patinador para NKD');
+  assert.deepEqual(chrSummary.patinadores, [{ name: 'Ana', percentage: 50 }, { name: 'Beto', percentage: 25 }], 'Supervisor recibe el porcentaje de entrega por patinador para CHR');
+  assert.equal(typeof nkdSummary.percentage, 'number', 'Supervisor recibe el avance total de NKD');
+  assert.equal(typeof chrSummary.percentage, 'number', 'Supervisor recibe el avance total de CHR');
 
   const multiAssistantSupervisor = await request(base, '/api/assistant/production-summary', { token: supervisor });
   assert.equal(multiAssistantSupervisor.status, 200);

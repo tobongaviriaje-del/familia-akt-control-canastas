@@ -120,10 +120,9 @@ test('el endpoint de avance entrega solo el lote vigente por modelo y no altera 
   if(index===0)adminLots=response.data.lots;
   if(index===1){
    assert.deepEqual(response.data.lots.map(x=>x.model).sort(),['CHR','CR4 125','NKD']);
-   assert.deepEqual(response.data.lots,adminLots,'Supervisor y Admin reciben el mismo detalle de lotes y referencias');
-   assert.equal(response.data.lots.find(x=>x.model==='NKD').tasks.length,2);
-   assert.equal(response.data.lots.find(x=>x.model==='CHR').tasks[0].id,'chr-active-1');
-   assert.ok(response.data.lots.every(lot=>Array.isArray(lot.tasks)));
+   assert.ok(response.data.lots.every(lot=>!Object.prototype.hasOwnProperty.call(lot,'tasks')),'Supervisor no recibe tareas ni referencias individuales');
+   assert.ok(response.data.lots.every(lot=>typeof lot.percentage==='number'&&Array.isArray(lot.patinadores)),'Supervisor recibe avance por lote y porcentaje por patinador');
+   assert.ok(adminLots.every(lot=>Array.isArray(lot.tasks)),'Admin conserva el detalle completo de los lotes');
    continue;
   }
   assert.deepEqual(response.data.lots.map(x=>x.id).sort(),['active-CR4 125','chr-current','nkd-current']);

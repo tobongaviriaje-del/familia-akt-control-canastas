@@ -40,7 +40,10 @@ test('Patinadores y Administración reciben el lote de trabajo realmente selecci
   {id:'chr-next-4',model:'CHR',number:4,updatedAt:old,tasks:[{id:'next4',puesto:'PRE 1',cantidad:80,entregado:0}]},
   {id:'chr-old-5',model:'CHR',number:5,updatedAt:old,tasks:[{id:'old5',puesto:'PRE 1',cantidad:80,entregado:0}]},
   {id:'cr4-stale-1',model:'CR4 125',number:1,codigoLoteOperacion:'CR4-STALE',createdAt:old,updatedAt:old,tasks:[{id:'stale1',codigoLoteOperacion:'CR4-STALE',ean:'EAN-STALE',puesto:'PRE 1',cantidad:80,entregado:0}]},
-  {id:'mislabeled-nkd-kk888',model:'CR4 125',number:888,codigoLoteOperacion:'KK888',createdAt:now,updatedAt:now,tasks:[{id:'nkd-kk888-snapshot',ean:'EAN-NKD-SNAPSHOT',puesto:'PRE 26',cantidad:80,entregado:20,entregas:[{cantidad:20,fechaHora:now}]}]}
+  {id:'mislabeled-nkd-kk888',model:'CR4 125',number:888,codigoLoteOperacion:'KK888',createdAt:now,updatedAt:now,tasks:[{id:'nkd-kk888-snapshot',ean:'EAN-NKD-SNAPSHOT',puesto:'PRE 26',cantidad:80,entregado:20,entregas:[{cantidad:20,fechaHora:now}]}]},
+  // El EAN y puesto guardados ya no coinciden con state.tasks, pero la instantánea
+  // del lote conserva una entrega real de hoy y debe seguir visible.
+  {id:'chr-today-stale-ean',model:'CHR',number:9,createdAt:old,updatedAt:old,tasks:[{id:'chr-stale-snapshot',ean:'EAN-RETIRED',puesto:'PRE 99',cantidad:80,entregado:15,entregas:[{cantidad:15,fechaHora:now}]}]}
  ];
  fs.writeFileSync(path.join(dataDir,'state.json'),JSON.stringify(state));
  fs.writeFileSync(path.join(dataDir,'work-lots.json'),JSON.stringify(lots));
@@ -60,8 +63,9 @@ test('Patinadores y Administración reciben el lote de trabajo realmente selecci
  assert.equal(adminLogin.status,200,JSON.stringify(adminLogin.data));
  const dashboard=await request(baseUrl,'/api/admin/work-lots/progress',{token:adminLogin.data.token});
  assert.equal(dashboard.status,200,JSON.stringify(dashboard.data));
- assert.deepEqual(dashboard.data.lots.map(x=>x.id),['chr-today-3','chr-complete-4','mislabeled-nkd-kk888'],'Debe mostrar los lotes trabajados hoy, incluso si llegaron al 100%, y ocultar lotes de jornadas anteriores aunque tengan entregas parciales.');
+ assert.deepEqual(dashboard.data.lots.map(x=>x.id),['chr-today-3','chr-complete-4','chr-today-stale-ean','mislabeled-nkd-kk888'],'Debe mostrar los lotes trabajados hoy, incluso si llegaron al 100%, y ocultar lotes de jornadas anteriores aunque tengan entregas parciales.');
  assert.ok(!dashboard.data.lots.some(x=>x.id==='cr4-stale-1'),'Una selección marcada hoy sin movimientos reales de producción no debe activar un lote antiguo.');
+ assert.ok(dashboard.data.lots.some(x=>x.id==='chr-today-stale-ean'),'Un lote trabajado hoy debe permanecer visible aunque el EAN y puesto de su instantánea ya no coincidan con state.tasks.');
  const correctedModel=dashboard.data.lots.find(x=>x.id==='mislabeled-nkd-kk888');
  assert.equal(correctedModel.model,'NKD','El código de operación único debe resolver NKD aunque la ficha histórica tenga un modelo incorrecto y el EAN de la instantánea esté desactualizado.');
  assert.equal(correctedModel.codigoLoteOperacion,'KK888');
@@ -74,7 +78,7 @@ test('Patinadores y Administración reciben el lote de trabajo realmente selecci
 });
 
 
-test('Supervisor y Coordinación reciben el mismo detalle de lotes y referencias',async t=>{
+test('Supervisor recibe porcentajes y Coordinación conserva el detalle de lotes',async t=>{
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'akt-supervisor-lot-dedup-'));
  const dataDir=path.join(temp,'data');fs.mkdirSync(dataDir,{recursive:true});fs.mkdirSync(path.join(temp,'public'));
  fs.copyFileSync(path.join(repoRoot,'server.js'),path.join(temp,'server.js'));
@@ -132,8 +136,12 @@ test('Supervisor y Coordinación reciben el mismo detalle de lotes y referencias
  assert.equal(coordinatorLogin.status,200,JSON.stringify(coordinatorLogin.data));
  const coordinatorDashboard=await request(baseUrl,'/api/admin/work-lots/progress',{token:coordinatorLogin.data.token});
  assert.equal(coordinatorDashboard.status,200,JSON.stringify(coordinatorDashboard.data));
- assert.deepEqual(dashboard.data.lots,coordinatorDashboard.data.lots,'Supervisor y Coordinación deben recibir exactamente los mismos lotes, referencias y registros de entrega.');
- assert.ok(dashboard.data.lots.every(lot=>Array.isArray(lot.tasks)),'El detalle de referencias debe estar disponible para Supervisor.');
+ assert.equal(dashboard.data.role,'Supervisor');
+ assert.equal(coordinatorDashboard.data.role,'Coordinador');
+ assert.ok(dashboard.data.lots.every(lot=>!Object.prototype.hasOwnProperty.call(lot,'tasks')),'La respuesta del Supervisor no debe incluir tareas ni referencias.');
+ assert.ok(dashboard.data.lots.every(lot=>typeof lot.percentage==='number'&&Array.isArray(lot.patinadores)),'Supervisor debe recibir porcentajes de avance por lote y porcentajes de entrega por patinador.');
+ assert.ok(coordinatorDashboard.data.lots.every(lot=>Array.isArray(lot.tasks)),'Coordinación conserva el detalle operativo autorizado.');
+ assert.ok(dashboard.data.lots.every(lot=>!JSON.stringify(lot).includes('VOGE-EAN')),'La respuesta del Supervisor no debe filtrar EAN ni referencias.');
  assert.ok(dashboard.data.lots.some(lot=>lot.model==='VOGE 180'&&lot.number===80),'El lote 80 debe permanecer visible.');
  assert.ok(dashboard.data.lots.some(lot=>lot.model==='VOGE 180'&&lot.number===81),'El lote 81 debe permanecer visible y separado del 80.');
  const legacyDateLot=dashboard.data.lots.find(lot=>lot.codigoLoteOperacion==='CR4-125-LEGACY-DATE');
@@ -144,7 +152,7 @@ test('Supervisor y Coordinación reciben el mismo detalle de lotes y referencias
 });
 
 
-test('Coordinación y Supervisor ven las mismas referencias de un lote NKD activo al cruzar medianoche',async t=>{
+test('Coordinación conserva referencias y Supervisor recibe resumen al cruzar medianoche',async t=>{
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'akt-nkd-selected-lot-'));
  const dataDir=path.join(temp,'data');fs.mkdirSync(dataDir,{recursive:true});fs.mkdirSync(path.join(temp,'public'));
  fs.copyFileSync(path.join(repoRoot,'server.js'),path.join(temp,'server.js'));
@@ -180,9 +188,14 @@ test('Coordinación y Supervisor ven las mismas referencias de un lote NKD activ
   assert.equal(visible.model,'NKD');
   assert.equal(visible.number,890);
   assert.equal(visible.codigoLoteOperacion,'KK890');
-  assert.equal(visible.tasks.length,1,'Coordinador y Supervisor deben recibir el mismo detalle de referencias.');
-  assert.equal(visible.tasks[0].ean,'EAN-NKD-890');
-  if(expectedRole==='Supervisor')assert.equal(dashboard.data.soloLectura,true,'La consulta del Supervisor sigue siendo de solo lectura.');
+  if(expectedRole==='Supervisor'){
+   assert.equal(visible.tasks,undefined,'Supervisor no debe recibir referencias del lote.');
+   assert.equal(typeof visible.percentage,'number','Supervisor debe recibir el porcentaje de avance del lote.');
+   assert.equal(dashboard.data.soloLectura,true,'La consulta del Supervisor sigue siendo de solo lectura.');
+  }else{
+   assert.equal(visible.tasks.length,1,'Coordinación conserva el detalle de referencias.');
+   assert.equal(visible.tasks[0].ean,'EAN-NKD-890');
+  }
  }
  assert.equal(fs.readFileSync(path.join(dataDir,'state.json'),'utf8'),beforeState,'La consulta no debe modificar el estado productivo.');
  assert.equal(fs.readFileSync(path.join(dataDir,'work-lots.json'),'utf8'),beforeLots,'La consulta no debe reescribir ni borrar lotes.');
