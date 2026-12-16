@@ -571,37 +571,18 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
     return '';
    }
    if(codeMatches.length>1)return '';
+   // La ficha guardada es una instantánea propia del lote. Si no hay código
+   // único, priorizar su modelo evita ocultar referencias por EAN/puesto obsoletos.
+   const stored=workLotModel(row&&row.model);
+   if(activeModels.has(stored))return stored;
    if(refMatches.length===1)return refMatches[0];
    if(refMatches.length>1)return '';
-   const stored=workLotModel(row&&row.model);
-   return activeModels.has(stored)?stored:'';
+   return '';
   };
   const currentTasksForRow=(row,model)=>{
-   const source=Array.isArray(row&&row.tasks)?row.tasks:[];
-   const activeCodes=activeCodesByModel.get(model)||new Set(),activeRefs=activeRefsByModel.get(model)||new Set();
-   const rowCode=String(row&&row.codigoLoteOperacion||'').trim().toUpperCase();
-   const rowCodeMatch=!!rowCode&&activeCodes.has(rowCode);
-   const rowCodeModelCount=rowCode?[...activeCodesByModel.values()].filter(codes=>codes.has(rowCode)).length:0;
-   const matchesActiveTask=task=>{
-    const code=String(task&&(task.codigoLoteOperacion||task.loteCodigo||task.codigoLote)||'').trim().toUpperCase();
-    const ean=String(task&&task.ean||'').trim().toUpperCase().replace(/\s+/g,'');
-    const position=workLotPosition(task&&task.puesto),ref=ean&&position?ean+'|'+position:'';
-    const codeMatch=!!code&&activeCodes.has(code),refMatch=!!ref&&activeRefs.has(ref);
-    const codeModelCount=code?[...activeCodesByModel.values()].filter(codes=>codes.has(code)).length:0;
-    // Un código de operación único identifica el modelo y prevalece sobre EAN
-    // desactualizados en la instantánea guardada del lote.
-    if(code&&codeModelCount===1)return codeMatch;
-    // Si la ficha del lote tiene un código único y la referencia no trae
-    // código propio, usar el código de la ficha aunque el EAN de la instantánea
-    // esté desactualizado. El código único ya identifica el modelo sin ambigüedad.
-    if(!code&&rowCodeMatch&&rowCodeModelCount===1)return true;
-    // Si el código se comparte entre modelos, exigir EAN y puesto coincidentes
-    // para evitar mezclar referencias de NKD y CR4.
-    if(ref&&activeRefs.size)return refMatch&&(!code||codeMatch);
-    if(code)return codeMatch;
-    return rowCodeMatch&&rowCodeModelCount===1;
-   };
-   return source.filter(matchesActiveTask);
+   // Las referencias y entregas de esta instantánea pertenecen a este lote.
+   // No volver a filtrarlas contra state.tasks: EAN/puesto pueden haber cambiado.
+   return Array.isArray(row&&row.tasks)?row.tasks:[];
   };
   for(const [selectionKey,selection] of Object.entries(selections)){
    if(!selection||!selection.lotId)continue;
