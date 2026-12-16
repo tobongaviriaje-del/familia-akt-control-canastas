@@ -344,7 +344,7 @@ function guardarCodigoOperacionCompartido(){
 let selectedTrackingOperation='';
 let selectedSupervisorSkater='';
 let supervisorLotFilterOpen=false,supervisorLotFilterId='';
-let skaterWorkLotProgress=null,skaterWorkLotProgressLoading=false,skaterWorkLotProgressRefreshQueued=false,skaterWorkLotProgressError='',skaterWorkLotProgressLoadedAt=0;
+let skaterWorkLotProgress=null,skaterWorkLotProgressRole='',skaterWorkLotProgressLoading=false,skaterWorkLotProgressRefreshQueued=false,skaterWorkLotProgressError='',skaterWorkLotProgressLoadedAt=0;
 async function cargarDatosProgresoPatinadores(forzar=false){
  if(skaterWorkLotProgressLoading){if(forzar)skaterWorkLotProgressRefreshQueued=true;return;}
  if(!forzar&&skaterWorkLotProgress!==null&&Date.now()-skaterWorkLotProgressLoadedAt<15000)return;
@@ -358,7 +358,7 @@ async function cargarDatosProgresoPatinadores(forzar=false){
   const data=await response.json().catch(()=>({}));
   if(!response.ok||!data.ok)throw new Error(data.error||'No se pudieron leer los lotes reales de los patinadores.');
   if(!Array.isArray(data.lots))throw new Error('El servidor respondió sin la lista de lotes. No se mostrarán totales incompletos.');
-  skaterWorkLotProgress=data.lots;
+  skaterWorkLotProgress=data.lots;skaterWorkLotProgressRole=String(data.role||'');
  }catch(error){skaterWorkLotProgressError=error.message||'No se pudieron consultar los lotes de trabajo.';}
  finally{
   skaterWorkLotProgressLoadedAt=Date.now();skaterWorkLotProgressLoading=false;
@@ -441,6 +441,17 @@ function renderProgresoPatinadores(){
   if(!skaterWorkLotProgressLoading&&!skaterWorkLotProgressError)cargarDatosProgresoPatinadores();
   return;
  }
+if(current.role==='Supervisor'&&skaterWorkLotProgressRole==='Supervisor'){
+ const escSupervisor=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+ const fmtSupervisor=v=>Number(v||0).toLocaleString('es-CO',{maximumFractionDigits:1});
+ const supervisorCards=skaterWorkLotProgress.map(lot=>{
+  const lotPct=Math.max(0,Math.min(100,Number(lot.percentage)||0));
+  const rows=(Array.isArray(lot.patinadores)?lot.patinadores:[]).map(person=>'<div class="akt-role-row"><span>'+escSupervisor(person.name)+'</span><span class="akt-role-pct">'+fmtSupervisor(person.percentage)+'%</span></div>').join('');
+  return '<section class="akt-active-lot"><h3>'+escSupervisor(lot.model)+' · '+escSupervisor(lot.codigoLoteOperacion||('Lote '+lot.number))+'</h3><div class="akt-role-row"><span>Avance del lote</span><span class="akt-role-pct">'+fmtSupervisor(lotPct)+'%</span></div><div style="height:9px;background:#e5e7eb;border-radius:8px;overflow:hidden;margin:5px 0 12px"><div style="height:9px;width:'+lotPct+'%;background:#16a34a"></div></div><b>Entrega por patinador</b>'+(rows||'<p class="muted">Sin porcentajes individuales disponibles.</p>')+'</section>';
+ }).join('');
+ box.innerHTML='<h4>📦 Lotes en trabajo</h4>'+(supervisorCards||'<p class="notice">No hay lotes trabajados en la jornada actual.</p>');
+ return;
+}
 const lotTasks=tareasLotesParaProgreso(skaterWorkLotProgress);
  const baseKey=task=>[normalizarModeloContinuidad(modeloDeTareaEstandar(task)||'NKD'),String(task.ean||'').replace(/\s+/g,'').toUpperCase()||String(task.numeroReferencia||task.producto||task.id||''),String(normalizarPuestoEstandar(task.puesto)||'').trim().toLowerCase()].join('|');
  const operationKey=task=>baseKey(task)+'|'+String(task.codigoLoteOperacion||'').trim().toUpperCase();

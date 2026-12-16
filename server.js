@@ -662,7 +662,43 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
     const code=String(row.codigoLoteOperacion||'').trim().toUpperCase()||(taskCodes.length===1?taskCodes[0]:'');
     return {id:String(row.id),model,number:workLotNumber(row.number),codigoLoteOperacion:code,createdAt:row.createdAt||null,updatedAt:row.updatedAt||null,completedAt:row.completedAt||null,startedAt,active:true,completed:false,activePatinadores:[...patinadores].sort((a,b)=>a.localeCompare(b,'es')),tasks};
    }).sort((a,b)=>a.model.localeCompare(b.model,'es')||a.number-b.number);
-  return sendJson(res,200,{ok:true,soloLectura:true,source:'patinador-selections+work-lots',lots});
+  if(viewer.role==='Supervisor'){
+   // El Supervisor recibe únicamente agregados de avance y entrega por persona.
+   // Nunca serializar snapshots, EAN, puestos, referencias ni eventos individuales.
+   const supervisorLots=lots.map(lot=>{
+    const source=activeByLot.get(String(lot.id));
+    const sourceTasks=source&&Array.isArray(source.currentTasks)?source.currentTasks:[];
+    const totalUnits=sourceTasks.reduce((sum,task)=>sum+Math.max(0,workLotTarget(task)),0);
+    const deliveredUnits=sourceTasks.reduce((sum,task)=>sum+Math.min(Math.max(0,workLotTarget(task)),Math.max(0,workLotNumber(task&&task.entregado))),0);
+    const patinadores=Object.entries(users).filter(([,user])=>user&&user.role==='Patinador').map(([username,user])=>{
+     const assigned=sourceTasks.filter(task=>workLotUserCanTask(user,username,task));
+     if(!assigned.length)return null;
+     let assignedUnits=0,ownDelivered=0;
+     const identity=value=>workLotNorm(value);
+     const names=new Set([username,user.name,user.nombre].map(identity).filter(Boolean));
+     for(const task of assigned){
+      const target=Math.max(0,workLotTarget(task));
+      assignedUnits+=target;
+      const events=[...(Array.isArray(task.entregas)?task.entregas:[]),...(task.entrega&&typeof task.entrega==='object'?[task.entrega]:[])];
+      const seen=new Set();
+      let taskDelivered=0;
+      for(const event of events){
+       if(!event||typeof event!=='object')continue;
+       const signature=String(event.id||'')||JSON.stringify([event.patinador||event.username||event.usuario||event.nombrePatinador||event.nombre,event.cantidad,event.fechaHora,event.metodo,event.numeroOperacion,event.observaciones,event.canastasFisicas,event.turno]);
+       if(seen.has(signature))continue;
+       seen.add(signature);
+       const actor=identity(event.patinador||event.username||event.usuario||event.nombrePatinador||event.nombre);
+       if(actor&&names.has(actor))taskDelivered+=Math.max(0,workLotNumber(event.cantidad));
+      }
+      ownDelivered+=Math.min(target,taskDelivered);
+     }
+     return {name:String(user.name||user.nombre||username),percentage:assignedUnits?Math.min(100,100*ownDelivered/assignedUnits):0};
+    }).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name,'es'));
+    return {id:lot.id,model:lot.model,number:lot.number,codigoLoteOperacion:lot.codigoLoteOperacion,percentage:totalUnits?Math.min(100,100*deliveredUnits/totalUnits):0,patinadores};
+   });
+   return sendJson(res,200,{ok:true,soloLectura:true,role:viewer.role,source:'patinador-selections+work-lots',lots:supervisorLots});
+  }
+  return sendJson(res,200,{ok:true,soloLectura:true,role:viewer.role,source:'patinador-selections+work-lots',lots});
  }catch(e){console.error('Error consultando avance de patinadores:',e);return sendJson(res,503,{ok:false,error:'No se pudieron leer los lotes de trabajo. No se modificó ningún dato.'});}
 }
 if(p==='/api/work-lots/overview'&&req.method==='GET'){

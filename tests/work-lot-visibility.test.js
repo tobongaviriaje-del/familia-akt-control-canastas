@@ -136,8 +136,12 @@ test('Supervisor y Coordinación reciben el mismo detalle de lotes y referencias
  assert.equal(coordinatorLogin.status,200,JSON.stringify(coordinatorLogin.data));
  const coordinatorDashboard=await request(baseUrl,'/api/admin/work-lots/progress',{token:coordinatorLogin.data.token});
  assert.equal(coordinatorDashboard.status,200,JSON.stringify(coordinatorDashboard.data));
- assert.deepEqual(dashboard.data.lots,coordinatorDashboard.data.lots,'Supervisor y Coordinación deben recibir exactamente los mismos lotes, referencias y registros de entrega.');
- assert.ok(dashboard.data.lots.every(lot=>Array.isArray(lot.tasks)),'El detalle de referencias debe estar disponible para Supervisor.');
+ assert.equal(dashboard.data.role,'Supervisor');
+ assert.equal(coordinatorDashboard.data.role,'Coordinador');
+ assert.ok(dashboard.data.lots.every(lot=>!Object.prototype.hasOwnProperty.call(lot,'tasks')),'La respuesta del Supervisor no debe incluir tareas ni referencias.');
+ assert.ok(dashboard.data.lots.every(lot=>typeof lot.percentage==='number'&&Array.isArray(lot.patinadores)),'Supervisor debe recibir porcentajes de avance por lote y porcentajes de entrega por patinador.');
+ assert.ok(coordinatorDashboard.data.lots.every(lot=>Array.isArray(lot.tasks)),'Coordinación conserva el detalle operativo autorizado.');
+ assert.ok(dashboard.data.lots.every(lot=>!JSON.stringify(lot).includes('VOGE-EAN')),'La respuesta del Supervisor no debe filtrar EAN ni referencias.');
  assert.ok(dashboard.data.lots.some(lot=>lot.model==='VOGE 180'&&lot.number===80),'El lote 80 debe permanecer visible.');
  assert.ok(dashboard.data.lots.some(lot=>lot.model==='VOGE 180'&&lot.number===81),'El lote 81 debe permanecer visible y separado del 80.');
  const legacyDateLot=dashboard.data.lots.find(lot=>lot.codigoLoteOperacion==='CR4-125-LEGACY-DATE');
@@ -184,9 +188,14 @@ test('Coordinación y Supervisor ven las mismas referencias de un lote NKD activ
   assert.equal(visible.model,'NKD');
   assert.equal(visible.number,890);
   assert.equal(visible.codigoLoteOperacion,'KK890');
-  assert.equal(visible.tasks.length,1,'Coordinador y Supervisor deben recibir el mismo detalle de referencias.');
-  assert.equal(visible.tasks[0].ean,'EAN-NKD-890');
-  if(expectedRole==='Supervisor')assert.equal(dashboard.data.soloLectura,true,'La consulta del Supervisor sigue siendo de solo lectura.');
+  if(expectedRole==='Supervisor'){
+   assert.equal(visible.tasks,undefined,'Supervisor no debe recibir referencias del lote.');
+   assert.equal(typeof visible.percentage,'number','Supervisor debe recibir el porcentaje de avance del lote.');
+   assert.equal(dashboard.data.soloLectura,true,'La consulta del Supervisor sigue siendo de solo lectura.');
+  }else{
+   assert.equal(visible.tasks.length,1,'Coordinación conserva el detalle de referencias.');
+   assert.equal(visible.tasks[0].ean,'EAN-NKD-890');
+  }
  }
  assert.equal(fs.readFileSync(path.join(dataDir,'state.json'),'utf8'),beforeState,'La consulta no debe modificar el estado productivo.');
  assert.equal(fs.readFileSync(path.join(dataDir,'work-lots.json'),'utf8'),beforeLots,'La consulta no debe reescribir ni borrar lotes.');
