@@ -86,6 +86,9 @@ function multiFixture() {
   }, null, 2));
   const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
   const closedHistoricalTask = makeTask('nkd-closed-yesterday', 'NKD', 'KK710', '770000000099', 'PRE 3', 'Ana', 40, 40);
+  // El lote histórico se completó ayer; su evento no debe fecharse hoy por accidente.
+  closedHistoricalTask.entregas = [{ ...closedHistoricalTask.entregas[0], fechaHora: yesterday }];
+  closedHistoricalTask.entrega = { ...closedHistoricalTask.entrega, fechaHora: yesterday };
   fs.writeFileSync(path.join(tempDir, 'work-lots.json'), JSON.stringify([
     { id: 'lot-nkd-closed', model: 'NKD', number: 710, codigoLoteOperacion: 'KK710', createdAt: yesterday, updatedAt: yesterday, completedAt: yesterday, tasks: [closedHistoricalTask] },
     { id: 'lot-nkd', model: 'NKD', number: 711, codigoLoteOperacion: 'KK711', createdAt: today, updatedAt: today, tasks: nkdTasks },
