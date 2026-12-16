@@ -40,7 +40,10 @@ test('Patinadores y Administración reciben el lote de trabajo realmente selecci
   {id:'chr-next-4',model:'CHR',number:4,updatedAt:old,tasks:[{id:'next4',puesto:'PRE 1',cantidad:80,entregado:0}]},
   {id:'chr-old-5',model:'CHR',number:5,updatedAt:old,tasks:[{id:'old5',puesto:'PRE 1',cantidad:80,entregado:0}]},
   {id:'cr4-stale-1',model:'CR4 125',number:1,codigoLoteOperacion:'CR4-STALE',createdAt:old,updatedAt:old,tasks:[{id:'stale1',codigoLoteOperacion:'CR4-STALE',ean:'EAN-STALE',puesto:'PRE 1',cantidad:80,entregado:0}]},
-  {id:'mislabeled-nkd-kk888',model:'CR4 125',number:888,codigoLoteOperacion:'KK888',createdAt:now,updatedAt:now,tasks:[{id:'nkd-kk888-snapshot',ean:'EAN-NKD-SNAPSHOT',puesto:'PRE 26',cantidad:80,entregado:20,entregas:[{cantidad:20,fechaHora:now}]}]}
+  {id:'mislabeled-nkd-kk888',model:'CR4 125',number:888,codigoLoteOperacion:'KK888',createdAt:now,updatedAt:now,tasks:[{id:'nkd-kk888-snapshot',ean:'EAN-NKD-SNAPSHOT',puesto:'PRE 26',cantidad:80,entregado:20,entregas:[{cantidad:20,fechaHora:now}]}]},
+  // El EAN y puesto guardados ya no coinciden con state.tasks, pero la instantánea
+  // del lote conserva una entrega real de hoy y debe seguir visible.
+  {id:'chr-today-stale-ean',model:'CHR',number:9,createdAt:old,updatedAt:old,tasks:[{id:'chr-stale-snapshot',ean:'EAN-RETIRED',puesto:'PRE 99',cantidad:80,entregado:15,entregas:[{cantidad:15,fechaHora:now}]}]}
  ];
  fs.writeFileSync(path.join(dataDir,'state.json'),JSON.stringify(state));
  fs.writeFileSync(path.join(dataDir,'work-lots.json'),JSON.stringify(lots));
@@ -62,6 +65,7 @@ test('Patinadores y Administración reciben el lote de trabajo realmente selecci
  assert.equal(dashboard.status,200,JSON.stringify(dashboard.data));
  assert.deepEqual(dashboard.data.lots.map(x=>x.id),['chr-today-3','chr-complete-4','mislabeled-nkd-kk888'],'Debe mostrar los lotes trabajados hoy, incluso si llegaron al 100%, y ocultar lotes de jornadas anteriores aunque tengan entregas parciales.');
  assert.ok(!dashboard.data.lots.some(x=>x.id==='cr4-stale-1'),'Una selección marcada hoy sin movimientos reales de producción no debe activar un lote antiguo.');
+ assert.ok(dashboard.data.lots.some(x=>x.id==='chr-today-stale-ean'),'Un lote trabajado hoy debe permanecer visible aunque el EAN y puesto de su instantánea ya no coincidan con state.tasks.');
  const correctedModel=dashboard.data.lots.find(x=>x.id==='mislabeled-nkd-kk888');
  assert.equal(correctedModel.model,'NKD','El código de operación único debe resolver NKD aunque la ficha histórica tenga un modelo incorrecto y el EAN de la instantánea esté desactualizado.');
  assert.equal(correctedModel.codigoLoteOperacion,'KK888');
