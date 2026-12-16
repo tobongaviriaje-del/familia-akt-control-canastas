@@ -310,11 +310,12 @@ async function main() {
   assert.ok(nkdSummary && chrSummary, 'Deben aparecer NKD y CHR');
   const multiCoordinator = await request(base, '/api/admin/work-lots/progress', { token: coordinator });
   assert.equal(multiCoordinator.status, 200);
-  assert.deepEqual(multiSupervisor.data.lots, multiCoordinator.data.lots, 'Supervisor y Coordinación reciben los mismos lotes y referencias para NKD y CHR');
-  assert.equal(nkdSummary.tasks.length, 2, 'Supervisor debe ver las dos referencias activas de NKD');
-  assert.equal(chrSummary.tasks.length, 2, 'Supervisor debe ver las dos referencias activas de CHR');
-  assert.ok(nkdSummary.tasks.every(task => task.ean), 'Las referencias de NKD deben conservar sus EAN');
-  assert.ok(chrSummary.tasks.every(task => task.ean), 'Las referencias de CHR deben conservar sus EAN');
+  assert.ok(multiSupervisor.data.lots.every(lot => lot.tasks === undefined), 'Supervisor no recibe tareas ni referencias individuales');
+  assert.ok(multiCoordinator.data.lots.every(lot => Array.isArray(lot.tasks)), 'Coordinación conserva el detalle operativo de NKD y CHR');
+  assert.deepEqual(nkdSummary.patinadores, [{ name: 'Ana', percentage: 50 }, { name: 'Beto', percentage: 20 }], 'Supervisor recibe el porcentaje de entrega por patinador para NKD');
+  assert.deepEqual(chrSummary.patinadores, [{ name: 'Ana', percentage: 50 }, { name: 'Beto', percentage: 25 }], 'Supervisor recibe el porcentaje de entrega por patinador para CHR');
+  assert.equal(typeof nkdSummary.percentage, 'number', 'Supervisor recibe el avance total de NKD');
+  assert.equal(typeof chrSummary.percentage, 'number', 'Supervisor recibe el avance total de CHR');
 
   const multiAssistantSupervisor = await request(base, '/api/assistant/production-summary', { token: supervisor });
   assert.equal(multiAssistantSupervisor.status, 200);
