@@ -137,8 +137,7 @@ test('Supervisor y Coordinación reciben el mismo detalle de lotes y referencias
  assert.ok(dashboard.data.lots.some(lot=>lot.model==='VOGE 180'&&lot.number===80),'El lote 80 debe permanecer visible.');
  assert.ok(dashboard.data.lots.some(lot=>lot.model==='VOGE 180'&&lot.number===81),'El lote 81 debe permanecer visible y separado del 80.');
  const legacyDateLot=dashboard.data.lots.find(lot=>lot.codigoLoteOperacion==='CR4-125-LEGACY-DATE');
- assert.ok(legacyDateLot,'Debe mostrar un lote parcial cuando el patinador lo vuelve a seleccionar hoy aunque el evento histórico tenga fecha no vigente.');
- assert.ok(legacyDateLot.tasks.some(task=>task.ean==='CR4-LEGACY-EAN'),'La referencia del lote con fecha heredada debe seguir visible.');
+ assert.equal(legacyDateLot,undefined,'Una selección de hoy sin movimientos positivos de hoy no debe reactivar un lote que solo tuvo producción en una jornada anterior.');
  assert.equal(fs.readFileSync(path.join(dataDir,'state.json'),'utf8'),beforeState,'La consulta del Supervisor no debe modificar el estado.');
  assert.equal(fs.readFileSync(path.join(dataDir,'work-lots.json'),'utf8'),beforeLots,'La consolidación visual no debe modificar ni borrar los lotes guardados.');
  assert.equal(fs.readFileSync(path.join(dataDir,'work-lot-selections.json'),'utf8'),beforeSelections,'La consulta no debe modificar las selecciones.');
