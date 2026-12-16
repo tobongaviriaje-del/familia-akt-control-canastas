@@ -646,9 +646,9 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
    // Mostrar lotes parciales o completados hoy por producción real, sin
    // conservar completados de jornadas anteriores en la vista operativa.
    const completed=pending<=0;
-   const hasDeliveryActivity=workLotHasDeliveryActivity(currentTasks);
-   const rowUpdatedToday=workLotBogotaDate(row.updatedAt||'')===today;
-   const workedToday=workLotHasPositiveProductionOnDate(currentTasks,today)||(rowUpdatedToday&&hasDeliveryActivity);
+   // updatedAt o un acumulado histórico no demuestran producción de hoy.
+   // Solo un movimiento positivo fechado hoy activa el lote en esta vista.
+   const workedToday=workLotHasPositiveProductionOnDate(currentTasks,today);
    if(!workedToday)continue;
    const patinadores=new Set(Object.entries(users).filter(([username,user])=>user&&user.role==='Patinador'&&currentTasks.some(task=>workLotUserCanTask(user,username,task))).map(([username,user])=>String(user.name||user.nombre||username)));
    activeByLot.set(String(row.id),{row,model,patinadores,startedAt:row.updatedAt||row.createdAt||null,currentTasks});

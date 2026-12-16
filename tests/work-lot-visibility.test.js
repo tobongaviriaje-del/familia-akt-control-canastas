@@ -78,7 +78,7 @@ test('Patinadores y Administración reciben el lote de trabajo realmente selecci
 });
 
 
-test('Supervisor y Coordinación reciben el mismo detalle de lotes y referencias',async t=>{
+test('Supervisor recibe porcentajes y Coordinación conserva el detalle de lotes',async t=>{
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'akt-supervisor-lot-dedup-'));
  const dataDir=path.join(temp,'data');fs.mkdirSync(dataDir,{recursive:true});fs.mkdirSync(path.join(temp,'public'));
  fs.copyFileSync(path.join(repoRoot,'server.js'),path.join(temp,'server.js'));
@@ -152,7 +152,7 @@ test('Supervisor y Coordinación reciben el mismo detalle de lotes y referencias
 });
 
 
-test('Coordinación y Supervisor ven las mismas referencias de un lote NKD activo al cruzar medianoche',async t=>{
+test('Coordinación conserva referencias y Supervisor recibe resumen al cruzar medianoche',async t=>{
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'akt-nkd-selected-lot-'));
  const dataDir=path.join(temp,'data');fs.mkdirSync(dataDir,{recursive:true});fs.mkdirSync(path.join(temp,'public'));
  fs.copyFileSync(path.join(repoRoot,'server.js'),path.join(temp,'server.js'));
