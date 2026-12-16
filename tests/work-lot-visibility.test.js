@@ -63,7 +63,7 @@ test('Patinadores y Administración reciben el lote de trabajo realmente selecci
  assert.equal(adminLogin.status,200,JSON.stringify(adminLogin.data));
  const dashboard=await request(baseUrl,'/api/admin/work-lots/progress',{token:adminLogin.data.token});
  assert.equal(dashboard.status,200,JSON.stringify(dashboard.data));
- assert.deepEqual(dashboard.data.lots.map(x=>x.id),['chr-today-3','chr-complete-4','mislabeled-nkd-kk888'],'Debe mostrar los lotes trabajados hoy, incluso si llegaron al 100%, y ocultar lotes de jornadas anteriores aunque tengan entregas parciales.');
+ assert.deepEqual(dashboard.data.lots.map(x=>x.id),['chr-today-3','chr-complete-4','chr-today-stale-ean','mislabeled-nkd-kk888'],'Debe mostrar los lotes trabajados hoy, incluso si llegaron al 100%, y ocultar lotes de jornadas anteriores aunque tengan entregas parciales.');
  assert.ok(!dashboard.data.lots.some(x=>x.id==='cr4-stale-1'),'Una selección marcada hoy sin movimientos reales de producción no debe activar un lote antiguo.');
  assert.ok(dashboard.data.lots.some(x=>x.id==='chr-today-stale-ean'),'Un lote trabajado hoy debe permanecer visible aunque el EAN y puesto de su instantánea ya no coincidan con state.tasks.');
  const correctedModel=dashboard.data.lots.find(x=>x.id==='mislabeled-nkd-kk888');
