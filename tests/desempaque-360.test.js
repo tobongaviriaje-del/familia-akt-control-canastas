@@ -146,3 +146,43 @@ test('Coordinación corrige una operación cerrada dejando intacto el evento ori
   const denied=await request(ctx,{method:'POST',url:baseUrl,token:'super-token',body:base('correct',4,'correct-denied-0001',{operationId:op.id,reason:'No autorizado',changes:{worker:'Otro'}})});
   assert.equal(denied.status,403);
 });
+
+
+test('cierre valida y conserva cantidades por referencia contra el catálogo del modelo', async t => {
+  const tasks = [
+    { id:'nk-001', standardNKD:true, standardMoto:'NKD', numeroReferencia:'A-01', ean:'770001', producto:'Pastilla de freno', puesto:'PRE 01', cantidad:6 },
+    { id:'nk-002', standardNKD:true, standardMoto:'NKD', numeroReferencia:'A-02', ean:'770002', producto:'Cable de clutch', puesto:'PRE 02', cantidad:4 },
+  ];
+  const { DATA_DIR, ctx } = fixture(tasks);
+  t.after(() => fs.rmSync(DATA_DIR, { recursive:true, force:true }));
+  const route='/api/desempaque-360/events';
+  const created=await request(ctx,{method:'POST',url:route,body:base('request-pallet',5,'request-lines-0001',{model:'NKD',pallet:'EST-LINEAS-01'})});
+  const op=created.body.operation;
+  await request(ctx,{method:'POST',url:route,body:base('receive-pallet',5,'receive-lines-001',{operationId:op.id})});
+  await request(ctx,{method:'POST',url:route,body:base('start-unpack',5,'start-lines-00001',{operationId:op.id,worker:'Operario B'})});
+  const lines=[
+    {referenceId:'nk-001',expectedUnits:6,receivedUnits:5,damage:'Una unidad golpeada',observations:'Caja abierta'},
+    {referenceId:'nk-002',expectedUnits:4,receivedUnits:4,damage:'',observations:''}
+  ];
+  const closed=await request(ctx,{method:'POST',url:route,body:base('close',5,'close-lines-00001',{operationId:op.id,expectedUnits:10,receivedUnits:9,referenceLines:lines})});
+  assert.equal(closed.status,200);
+  assert.equal(closed.body.operation.quality.referenceLines.length,2);
+  assert.equal(closed.body.operation.quality.referenceLines[0].shortage,1);
+  assert.equal(closed.body.operation.quality.referenceLines[0].damage,'Una unidad golpeada');
+  assert.equal(closed.body.operation.quality.shortage,1);
+});
+
+test('cierre por referencia rechaza cantidades que no coinciden con estándar o total', async t => {
+  const tasks=[{id:'nk-003',standardNKD:true,standardMoto:'NKD',numeroReferencia:'A-03',producto:'Filtro',puesto:'PRE 03',cantidad:3}];
+  const { DATA_DIR, ctx }=fixture(tasks);
+  t.after(()=>fs.rmSync(DATA_DIR,{recursive:true,force:true}));
+  const route='/api/desempaque-360/events';
+  const created=await request(ctx,{method:'POST',url:route,body:base('request-pallet',6,'request-lines-0002',{model:'NKD',pallet:'EST-LINEAS-02'})});
+  const op=created.body.operation;
+  await request(ctx,{method:'POST',url:route,body:base('receive-pallet',6,'receive-lines-002',{operationId:op.id})});
+  await request(ctx,{method:'POST',url:route,body:base('start-unpack',6,'start-lines-00002',{operationId:op.id,worker:'Operario C'})});
+  const invalid=await request(ctx,{method:'POST',url:route,body:base('close',6,'close-lines-00002',{operationId:op.id,expectedUnits:3,receivedUnits:2,referenceLines:[{referenceId:'nk-003',expectedUnits:4,receivedUnits:2}]})});
+  assert.equal(invalid.status,400);
+  const overview=await request(ctx);
+  assert.equal(overview.body.operations[0].status,'unpacking');
+});
