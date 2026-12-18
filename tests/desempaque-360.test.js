@@ -114,7 +114,7 @@ test('catálogo de referencias es de solo lectura y CHR identifica por número a
   assert.equal(chr.body.references.length,1);
   assert.equal(chr.body.references[0].referenceNumber,'125');
   assert.equal(chr.body.references[0].photos.length,1);
-  assert.equal(chr.body.references[0].photos[0].url,'/api/reference-photos/chr/'+('a'.repeat(40))+'.webp');
+  assert.equal(chr.body.references[0].photos[0].url,'/api/desempaque-360/reference-photo/chr/'+('a'.repeat(40))+'.webp');
   const nkd = await request(ctx, { url:'/api/desempaque-360/references?model=NKD' });
   assert.equal(nkd.body.references.length,1);
   assert.equal(nkd.body.references[0].ean,'770123');
