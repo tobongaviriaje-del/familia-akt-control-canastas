@@ -98,7 +98,7 @@ test('consolida CR4-150 por EAN y puesto sin perder fotos y cuenta asociaciones 
   const dataDir = path.join(temp, 'data');
   fs.mkdirSync(dataDir, { recursive: true });
   fs.mkdirSync(path.join(temp, 'public'));
-  fs.copyFileSync(path.join(repoRoot, 'server.js'), path.join(temp, 'server.js'));
+  fs.copyFileSync(path.join(repoRoot, 'server.js'), path.join(temp, 'server.js'));fs.mkdirSync(path.join(temp,'lib'),{recursive:true});fs.copyFileSync(path.join(repoRoot,'lib/desempaque-360.js'),path.join(temp,'lib/desempaque-360.js'));
   fs.writeFileSync(path.join(dataDir, 'state.json'), JSON.stringify({
     users: { admin: { pass: 'AdminTest123', role: 'Admin', name: 'Admin de prueba' } },
     tasks: [{ id: 'CR4-1', standardMoto: 'CR4-150', ean: '001234', puesto: 'PRE 1', cantidad: 10, entregado: 4 }]

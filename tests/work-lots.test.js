@@ -12,7 +12,7 @@ async function waitForHealth(url,child){const deadline=Date.now()+8000;while(Dat
 async function request(baseUrl,route,{token,method='GET',body}={}){const headers={};if(token)headers.Authorization='Bearer '+token;if(body!==undefined)headers['Content-Type']='application/json';const response=await fetch(baseUrl+route,{method,headers,body:body===undefined?undefined:JSON.stringify(body)});const text=await response.text();let data;try{data=JSON.parse(text);}catch{data=text;}return {status:response.status,data};}
 test('el código de operación pertenece al lote seleccionado y es visible para sus patinadores',async t=>{
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'akt-work-lots-'));const dataDir=path.join(temp,'data');fs.mkdirSync(dataDir,{recursive:true});fs.mkdirSync(path.join(temp,'public'));
- fs.copyFileSync(path.join(repoRoot,'server.js'),path.join(temp,'server.js'));
+ fs.copyFileSync(path.join(repoRoot,'server.js'),path.join(temp,'server.js'));fs.mkdirSync(path.join(temp,'lib'),{recursive:true});fs.copyFileSync(path.join(repoRoot,'lib/desempaque-360.js'),path.join(temp,'lib/desempaque-360.js'));
  fs.writeFileSync(path.join(dataDir,'state.json'),JSON.stringify({users:{admin:{pass:'AdminTest123',role:'Admin',name:'Administrador'},patinador1:{passDia:'TestDia123',role:'Patinador',name:'Patinador Uno',puestos:['PRE 1']},patinador2:{passDia:'TestDia123',role:'Patinador',name:'Patinador Dos',puestos:['PRE 1']}},tasks:[{id:'CHR-1',standardNKD:true,standardMoto:'CHR',ean:'770000000001',producto:'Referencia CHR',puesto:'PRE 1',cantidad:85,lote:85,estado:'Pendiente',entregado:0,entregas:[],confirmacionesCanastas:[]}]}));
  const port=await freePort(),baseUrl='http://127.0.0.1:'+port;const child=spawn(process.execPath,['server.js'],{cwd:temp,env:{...process.env,PORT:String(port)},stdio:'ignore'});
  t.after(async()=>{child.kill('SIGTERM');await new Promise(resolve=>{if(child.exitCode!==null)return resolve();child.once('exit',resolve);setTimeout(resolve,1500).unref();});fs.rmSync(temp,{recursive:true,force:true});});
@@ -29,7 +29,7 @@ test('el código de operación pertenece al lote seleccionado y es visible para 
 });
 test('corrige exclusivamente CR4 125 / KK809 a 270 por referencia y conserva entregas',async t=>{
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'akt-kk809-fix-'));const dataDir=path.join(temp,'data');fs.mkdirSync(dataDir,{recursive:true});fs.mkdirSync(path.join(temp,'public'));
- fs.copyFileSync(path.join(repoRoot,'server.js'),path.join(temp,'server.js'));
+ fs.copyFileSync(path.join(repoRoot,'server.js'),path.join(temp,'server.js'));fs.mkdirSync(path.join(temp,'lib'),{recursive:true});fs.copyFileSync(path.join(repoRoot,'lib/desempaque-360.js'),path.join(temp,'lib/desempaque-360.js'));
  const active={id:'active-1',standardNKD:true,standardMoto:'CR4 125',codigoLoteOperacion:'KK809',lote:110,cantidad:110,lotePiezas:110,cantidadCanasta:10,numCanastas:11,entregado:20,entregas:[{cantidad:20,patinador:'Patinador Uno'}],estado:'Parcial'};
  const queued={id:'queued-1',standardNKD:true,standardMoto:'CR4 125',lote:100,cantidad:100,entregado:0,entregas:[],estado:'Pendiente'};
  const work={id:'work-1',standardNKD:true,standardMoto:'CR4 125',lote:90,cantidad:90,lotePiezas:90,cantidadCanasta:10,numCanastas:9,entregado:5,entregas:[{cantidad:5,patinador:'Patinador Dos'}],estado:'Parcial'};
@@ -51,7 +51,7 @@ test('corrige exclusivamente CR4 125 / KK809 a 270 por referencia y conserva ent
 });
 test('bloquea la corrección KK809 completa si alguna referencia supera 270 entregadas',async t=>{
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'akt-kk809-conflict-'));const dataDir=path.join(temp,'data');fs.mkdirSync(dataDir,{recursive:true});fs.mkdirSync(path.join(temp,'public'));
- fs.copyFileSync(path.join(repoRoot,'server.js'),path.join(temp,'server.js'));
+ fs.copyFileSync(path.join(repoRoot,'server.js'),path.join(temp,'server.js'));fs.mkdirSync(path.join(temp,'lib'),{recursive:true});fs.copyFileSync(path.join(repoRoot,'lib/desempaque-360.js'),path.join(temp,'lib/desempaque-360.js'));
  fs.writeFileSync(path.join(dataDir,'state.json'),JSON.stringify({users:{admin:{pass:'AdminTest123',role:'Admin',name:'Administrador'}},tasks:[{id:'over',standardNKD:true,standardMoto:'CR4 125',codigoLoteOperacion:'KK809',lote:300,cantidad:300,entregado:275}],queuedStandardBatches:[]}));
  const port=await freePort(),baseUrl='http://127.0.0.1:'+port;const child=spawn(process.execPath,['server.js'],{cwd:temp,env:{...process.env,PORT:String(port)},stdio:'ignore'});
  t.after(async()=>{child.kill('SIGTERM');await new Promise(resolve=>{if(child.exitCode!==null)return resolve();child.once('exit',resolve);setTimeout(resolve,1500).unref();});fs.rmSync(temp,{recursive:true,force:true});});
@@ -66,7 +66,7 @@ test('bloquea la corrección KK809 completa si alguna referencia supera 270 entr
 test('el endpoint de avance entrega solo el lote vigente por modelo y no altera el estado al consultar',async t=>{
  const today=new Date(Date.now()-5*60*60*1000).toISOString();
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'akt-progress-current-lots-'));const dataDir=path.join(temp,'data');fs.mkdirSync(dataDir,{recursive:true});fs.mkdirSync(path.join(temp,'public'));
- fs.copyFileSync(path.join(repoRoot,'server.js'),path.join(temp,'server.js'));
+ fs.copyFileSync(path.join(repoRoot,'server.js'),path.join(temp,'server.js'));fs.mkdirSync(path.join(temp,'lib'),{recursive:true});fs.copyFileSync(path.join(repoRoot,'lib/desempaque-360.js'),path.join(temp,'lib/desempaque-360.js'));
  const state={users:{
   admin:{pass:'AdminTest123',role:'Admin',name:'Administrador'},
   supervisor:{pass:'Supervisor123',role:'Supervisor',name:'Supervisor'},
@@ -136,7 +136,7 @@ test('el endpoint de avance entrega solo el lote vigente por modelo y no altera 
 
 test('Patinadores abre el lote activo del modelo y no una selección histórica recordada',async t=>{
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'akt-active-skater-lot-'));const dataDir=path.join(temp,'data');fs.mkdirSync(dataDir,{recursive:true});fs.mkdirSync(path.join(temp,'public'));
- fs.copyFileSync(path.join(repoRoot,'server.js'),path.join(temp,'server.js'));
+ fs.copyFileSync(path.join(repoRoot,'server.js'),path.join(temp,'server.js'));fs.mkdirSync(path.join(temp,'lib'),{recursive:true});fs.copyFileSync(path.join(repoRoot,'lib/desempaque-360.js'),path.join(temp,'lib/desempaque-360.js'));
  const activeTask={id:'cr4-today-1',standardNKD:true,standardMoto:'CR4 125',codigoLoteOperacion:'CR4-HOY',ean:'770000000125',producto:'Referencia CR4 125 de hoy',puesto:'PRE 1',cantidad:270,lote:270,entregado:35,entregas:[{id:'delivery-today',cantidad:35,patinador:'Patinador Uno'}],estado:'Parcial'};
  const historicTask={id:'cr4-historic-1',standardNKD:true,standardMoto:'CR4 125',codigoLoteOperacion:'CR4-ANTERIOR',ean:'770000000124',producto:'Referencia histórica',puesto:'PRE 1',cantidad:270,lote:270,entregado:120,entregas:[{id:'delivery-old',cantidad:120,patinador:'Patinador Uno'}],estado:'Parcial'};
  fs.writeFileSync(path.join(dataDir,'state.json'),JSON.stringify({users:{patinador1:{pass:'TestDia123',role:'Patinador',name:'Patinador Uno',puestos:['PRE 1']}},tasks:[activeTask]}));

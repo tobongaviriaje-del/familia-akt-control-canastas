@@ -2,6 +2,7 @@
 const fs=require('fs');
 const zlib=require('zlib');
 const path=require('path');
+const handleDesempaque360=require('./lib/desempaque-360');
 
 const PORT=process.env.PORT||8080;
 const ROOT=path.join(__dirname,'public');
@@ -960,7 +961,7 @@ if(p.startsWith('/api/admin/reference-photos/')&&req.method==='POST'){
    const manifest=JSON.parse(mb.toString('utf8'));
    if(String(manifest.modelo||'').trim().toUpperCase()!==model.toUpperCase())throw new Error('El paquete seleccionado no corresponde al modelo '+model+'.');
    if(!manifest.items||typeof manifest.items!=='object'||Array.isArray(manifest.items))throw new Error('El manifiesto de referencias no es válido.');
-   const used=new Set();for(const item of Object.values(manifest.items)){if(!item||!String(item.ean||'').trim()||!String(item.puesto||'').trim()||!Array.isArray(item.photos))throw new Error('El manifiesto contiene una referencia incompleta.');if(modelKey==='chr'&&!/^\d+$/.test(String(item.numeroReferencia||'')))throw new Error('Cada referencia CHR debe incluir su número y puesto exacto.');for(const photo of item.photos){const file=String(photo.file||'');if(!/^[a-f0-9]{40}\.webp$/i.test(file))throw new Error('Nombre de foto no permitido.');used.add(file);}}
+   const used=new Set();for(const item of Object.values(manifest.items)){if(!item||(modelKey!=='chr'&&!String(item.ean||'').trim())||!String(item.puesto||'').trim()||!Array.isArray(item.photos))throw new Error('El manifiesto contiene una referencia incompleta.');if(modelKey==='chr'&&!/^\d+$/.test(String(item.numeroReferencia||'')))throw new Error('Cada referencia CHR debe incluir su número y puesto exacto.');for(const photo of item.photos){const file=String(photo.file||'');if(!/^[a-f0-9]{40}\.webp$/i.test(file))throw new Error('Nombre de foto no permitido.');used.add(file);}}
    if(!used.size)throw new Error('El paquete no contiene fotos asociadas.');
    const files=new Map();for(const name of used){const data=entries.get('fotos/'+name);if(!data||data.length<16||data.toString('ascii',0,4)!=='RIFF'||data.toString('ascii',8,12)!=='WEBP')throw new Error('Falta una foto o no es WebP válida: '+name);files.set(name,data);}
    const base=path.join(DATA_DIR,'reference-photos'),target=path.join(base,modelKey),temp=path.join(base,modelKey+'.tmp-'+Date.now()),old=path.join(base,modelKey+'.old');fs.mkdirSync(temp,{recursive:true});
@@ -1384,6 +1385,7 @@ if(queued&&queued.modeloActual&&Array.isArray(queued.tasks)&&queued.tasks.length
 writeState(state);const responseState=JSON.parse(JSON.stringify(state));delete responseState.patinadoresAuth;for(const user of Object.values(responseState.users||{})){if(!user||typeof user!=='object')continue;delete user.pass;delete user.passDia;delete user.passNoche;}res.writeHead(200,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(responseState));
 }catch(e){console.error('Error guardando estado:',e);res.writeHead(400);res.end(JSON.stringify({error:'JSON invalido'}));}});return;
 }
+if(handleDesempaque360(req,res,{sessions,authorized,readStateSnapshot,DATA_DIR}))return;
 if(p==='/favicon.ico'&&req.method==='GET'){
  return fs.readFile(path.join(ROOT,'icon.svg'),(err,data)=>{
   if(err){res.writeHead(404);return res.end('Not found');}

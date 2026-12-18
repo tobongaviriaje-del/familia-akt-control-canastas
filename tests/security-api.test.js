@@ -50,7 +50,7 @@ test('protege credenciales, cambios administrativos y cierre de jornada', async 
   const dataDir = path.join(temp, 'data');
   fs.mkdirSync(dataDir, { recursive: true });
   fs.mkdirSync(path.join(temp, 'public'));
-  fs.copyFileSync(path.join(repoRoot, 'server.js'), path.join(temp, 'server.js'));
+  fs.copyFileSync(path.join(repoRoot, 'server.js'), path.join(temp, 'server.js'));fs.mkdirSync(path.join(temp,'lib'),{recursive:true});fs.copyFileSync(path.join(repoRoot,'lib/desempaque-360.js'),path.join(temp,'lib/desempaque-360.js'));
   fs.writeFileSync(path.join(dataDir, 'state.json'), JSON.stringify({
     users: {
       admin: { pass: 'AdminTest123', role: 'Admin', name: 'Admin de prueba' },
@@ -208,7 +208,7 @@ test('no recrea admin/admin y exige una clave inicial explícita en instalacione
   const dataDir = path.join(temp, 'data');
   fs.mkdirSync(publicDir, { recursive: true });
   fs.mkdirSync(dataDir, { recursive: true });
-  fs.copyFileSync(path.join(repoRoot, 'server.js'), path.join(temp, 'server.js'));
+  fs.copyFileSync(path.join(repoRoot, 'server.js'), path.join(temp, 'server.js'));fs.mkdirSync(path.join(temp,'lib'),{recursive:true});fs.copyFileSync(path.join(repoRoot,'lib/desempaque-360.js'),path.join(temp,'lib/desempaque-360.js'));
 
   // Un estado existente sin la cuenta admin no debe recibirla de nuevo.
   fs.writeFileSync(path.join(dataDir, 'state.json'), JSON.stringify({
@@ -237,7 +237,7 @@ test('no recrea admin/admin y exige una clave inicial explícita en instalacione
   // Una instalación nueva falla de forma segura si no se configura una clave inicial.
   const freshWithoutPassword = path.join(temp, 'fresh-without-password');
   fs.mkdirSync(path.join(freshWithoutPassword, 'public'), { recursive: true });
-  fs.copyFileSync(path.join(repoRoot, 'server.js'), path.join(freshWithoutPassword, 'server.js'));
+  fs.copyFileSync(path.join(repoRoot, 'server.js'), path.join(freshWithoutPassword, 'server.js'));fs.mkdirSync(path.join(freshWithoutPassword,'lib'),{recursive:true});fs.copyFileSync(path.join(repoRoot,'lib/desempaque-360.js'),path.join(freshWithoutPassword,'lib/desempaque-360.js'));
   const missingPasswordEnv = { ...env, PORT: String(await freePort()) };
   const blocked = spawnSync(process.execPath, ['server.js'], {
     cwd: freshWithoutPassword,
@@ -252,7 +252,7 @@ test('no recrea admin/admin y exige una clave inicial explícita en instalacione
   // Con una clave explícita, el primer administrador sí puede iniciar sesión.
   const freshConfigured = path.join(temp, 'fresh-configured');
   fs.mkdirSync(path.join(freshConfigured, 'public'), { recursive: true });
-  fs.copyFileSync(path.join(repoRoot, 'server.js'), path.join(freshConfigured, 'server.js'));
+  fs.copyFileSync(path.join(repoRoot, 'server.js'), path.join(freshConfigured, 'server.js'));fs.mkdirSync(path.join(freshConfigured,'lib'),{recursive:true});fs.copyFileSync(path.join(repoRoot,'lib/desempaque-360.js'),path.join(freshConfigured,'lib/desempaque-360.js'));
   const configuredPort = await freePort();
   const configuredEnv = { ...process.env, PORT: String(configuredPort), ADMIN_INITIAL_PASSWORD: 'InitialAdminTest123!' };
   delete configuredEnv.ADMIN_RECOVERY_PASSWORD;
@@ -278,7 +278,7 @@ test('no recrea admin/admin y exige una clave inicial explícita en instalacione
 
 test('permite rotar la contraseña Admin después de una recuperación de un solo uso', async t => {
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'akt-admin-rotation-')),dataDir=path.join(temp,'data');
- fs.mkdirSync(dataDir,{recursive:true});fs.mkdirSync(path.join(temp,'public'));fs.copyFileSync(path.join(repoRoot,'server.js'),path.join(temp,'server.js'));
+ fs.mkdirSync(dataDir,{recursive:true});fs.mkdirSync(path.join(temp,'public'));fs.copyFileSync(path.join(repoRoot,'server.js'),path.join(temp,'server.js'));fs.mkdirSync(path.join(temp,'lib'),{recursive:true});fs.copyFileSync(path.join(repoRoot,'lib/desempaque-360.js'),path.join(temp,'lib/desempaque-360.js'));
  fs.writeFileSync(path.join(dataDir,'state.json'),JSON.stringify({users:{admin:{pass:'legacy-test-password',role:'Admin'},supervisor:{pass:'supervisor-test',role:'Supervisor'}},tasks:[]}));
  const port=await freePort(),recovery='recovery-test-only',next='rotated-test-password-2026';
  const child=spawn(process.execPath,['server.js'],{cwd:temp,env:{...process.env,PORT:String(port),ADMIN_RECOVERY_PASSWORD:recovery},stdio:'ignore'});
@@ -305,7 +305,7 @@ test('AKT INTELIGENTE entrega solo indicadores permitidos por perfil y no modifi
   const dataDir = path.join(temp, 'data');
   fs.mkdirSync(dataDir, { recursive: true });
   fs.mkdirSync(path.join(temp, 'public'));
-  fs.copyFileSync(path.join(repoRoot, 'server.js'), path.join(temp, 'server.js'));
+  fs.copyFileSync(path.join(repoRoot, 'server.js'), path.join(temp, 'server.js'));fs.mkdirSync(path.join(temp,'lib'),{recursive:true});fs.copyFileSync(path.join(repoRoot,'lib/desempaque-360.js'),path.join(temp,'lib/desempaque-360.js'));
   const state = {
     users: {
       admin: { pass: 'AdminTest123', role: 'Admin', name: 'Admin de prueba' },
