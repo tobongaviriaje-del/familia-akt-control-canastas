@@ -25,7 +25,7 @@ async function request(baseUrl,route,{token,method='GET',body}={}){
 test('Patinadores y Administración reciben el lote de trabajo realmente seleccionado',async t=>{
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'akt-work-lot-visibility-'));
  const dataDir=path.join(temp,'data');fs.mkdirSync(dataDir,{recursive:true});fs.mkdirSync(path.join(temp,'public'));
- fs.copyFileSync(path.join(repoRoot,'server.js'),path.join(temp,'server.js'));
+ fs.copyFileSync(path.join(repoRoot,'server.js'),path.join(temp,'server.js'));fs.mkdirSync(path.join(temp,'lib'),{recursive:true});fs.copyFileSync(path.join(repoRoot,'lib/desempaque-360.js'),path.join(temp,'lib/desempaque-360.js'));
  fs.copyFileSync(path.join(repoRoot,'public/icon.svg'),path.join(temp,'public/icon.svg'));
  const now=new Date(Date.now()-5*60*60*1000).toISOString(),old='2024-01-15T12:00:00-05:00',exceptionDate='2026-12-04T12:00:00-05:00';
  const state={users:{patinador1:{pass:'Patinador123',role:'Patinador',name:'Patinador Uno',puestos:['PRE 1','PRE 26']},patinador2:{pass:'Patinador456',role:'Patinador',name:'Patinador Dos',puestos:['PRE 1']},admin:{pass:'Admin12345',role:'Admin',name:'Administrador'}},tasks:[{id:'active-today',standardNKD:true,standardMoto:'CHR',codigoLoteOperacion:'CHR-TODAY',puesto:'PRE 1',ean:'EAN-TODAY',cantidad:80,entregado:12},{id:'active-old',standardNKD:true,standardMoto:'CHR',codigoLoteOperacion:'CHR-OLD',puesto:'PRE 1',ean:'EAN-OLD',cantidad:80,entregado:10},{id:'active-expired',standardNKD:true,standardMoto:'CHR',codigoLoteOperacion:'CHR-EXPIRED',puesto:'PRE 1',ean:'EAN-EXPIRED',cantidad:80,entregado:10},{id:'active-complete',standardNKD:true,standardMoto:'CHR',codigoLoteOperacion:'CHR-COMPLETE',puesto:'PRE 1',ean:'EAN-COMPLETE',cantidad:80,entregado:80},{id:'active-dec5',standardNKD:true,standardMoto:'CHR',codigoLoteOperacion:'CHR-DEC-5',puesto:'PRE 1',ean:'EAN-DEC-5',cantidad:80,entregado:10},{id:'stale-cr4',standardNKD:true,standardMoto:'CR4 125',codigoLoteOperacion:'CR4-STALE',puesto:'PRE 1',ean:'EAN-STALE',cantidad:80,entregado:0},{id:'nkd-kk888-active',standardNKD:true,standardMoto:'NKD',codigoLoteOperacion:'KK888',puesto:'PRE 026',ean:'EAN-NKD-ACTIVE',cantidad:80,entregado:20,entregas:[{cantidad:20,fechaHora:now}]},{id:'cr4-duplicate-kk888',standardNKD:true,standardMoto:'CR4 125',codigoLoteOperacion:'CR4-888',puesto:'PRE 1',ean:'EAN-CR4-888',cantidad:80,entregado:0}]};
@@ -81,7 +81,7 @@ test('Patinadores y Administración reciben el lote de trabajo realmente selecci
 test('Supervisor recibe porcentajes y Coordinación conserva el detalle de lotes',async t=>{
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'akt-supervisor-lot-dedup-'));
  const dataDir=path.join(temp,'data');fs.mkdirSync(dataDir,{recursive:true});fs.mkdirSync(path.join(temp,'public'));
- fs.copyFileSync(path.join(repoRoot,'server.js'),path.join(temp,'server.js'));
+ fs.copyFileSync(path.join(repoRoot,'server.js'),path.join(temp,'server.js'));fs.mkdirSync(path.join(temp,'lib'),{recursive:true});fs.copyFileSync(path.join(repoRoot,'lib/desempaque-360.js'),path.join(temp,'lib/desempaque-360.js'));
  fs.copyFileSync(path.join(repoRoot,'public/icon.svg'),path.join(temp,'public/icon.svg'));
  const now=new Date(Date.now()-5*60*60*1000).toISOString(),old='2024-01-15T12:00:00-05:00';
  const users={
@@ -155,7 +155,7 @@ test('Supervisor recibe porcentajes y Coordinación conserva el detalle de lotes
 test('Coordinación conserva referencias y Supervisor recibe resumen al cruzar medianoche',async t=>{
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'akt-nkd-selected-lot-'));
  const dataDir=path.join(temp,'data');fs.mkdirSync(dataDir,{recursive:true});fs.mkdirSync(path.join(temp,'public'));
- fs.copyFileSync(path.join(repoRoot,'server.js'),path.join(temp,'server.js'));
+ fs.copyFileSync(path.join(repoRoot,'server.js'),path.join(temp,'server.js'));fs.mkdirSync(path.join(temp,'lib'),{recursive:true});fs.copyFileSync(path.join(repoRoot,'lib/desempaque-360.js'),path.join(temp,'lib/desempaque-360.js'));
  fs.copyFileSync(path.join(repoRoot,'public/icon.svg'),path.join(temp,'public/icon.svg'));
  const now=new Date().toISOString();
  const state={users:{
