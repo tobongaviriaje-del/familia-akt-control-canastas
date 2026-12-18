@@ -5,6 +5,7 @@ const files = [
   'server.js',
   'public/profesional.js',
   'lib/desempaque-360.js',
+  'tests/desempaque-360.test.js',
 ];
 
 for (const file of files) {
