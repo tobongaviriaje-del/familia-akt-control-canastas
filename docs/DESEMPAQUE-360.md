@@ -79,3 +79,11 @@ El prototipo incorpora selectores visuales de modelo y referencia; el selector d
 - Roles `LiderDesempaque`, `Supervisor` y `Numerario` pueden consultar las fotografías a través de la sesión del módulo; la carga/administración de fotografías sigue reservada al administrador.
 - Esta conexión no copia ni modifica los registros de Control de Canastas. Si una referencia no tiene foto asociada en el manifiesto existente, la interfaz informa esa condición; no oculta ni elimina la referencia.
 - La conexión está implementada en la rama de desarrollo, pendiente de pruebas integrales con los datos reales y revisión de permisos antes de integrar o desplegar.
+
+
+## Correcciones de Coordinación
+
+- `Admin` y `Coordinador` pueden corregir trabajador, número de estiba o datos de calidad mediante el evento `correct`.
+- Toda corrección exige motivo y registra valores anteriores y nuevos en el evento de auditoría.
+- El evento original de cierre y los eventos anteriores no se sobrescriben ni eliminan.
+- Supervisor, Numerario y Líder no pueden ejecutar correcciones administrativas.
