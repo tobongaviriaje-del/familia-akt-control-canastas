@@ -1,0 +1,98 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { EventEmitter } = require('node:events');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const handle = require('../lib/desempaque-360');
+
+function fixture() {
+  const DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'desempaque360-'));
+  const sessions = new Map([
+    ['leader-token', { username: 'lider', expires: Date.now() + 60000 }],
+    ['super-token', { username: 'supervisor', expires: Date.now() + 60000 }],
+  ]);
+  const users = {
+    lider: { role: 'LiderDesempaque', name: 'Líder' },
+    supervisor: { role: 'Supervisor', name: 'Supervisor' },
+  };
+  const ctx = {
+    DATA_DIR, sessions,
+    authorized(req) {
+      const token = String(req.headers.authorization || '').replace(/^Bearer /, '');
+      const session = sessions.get(token);
+      return !!session && session.expires > Date.now();
+    },
+    readStateSnapshot() { return { users }; },
+  };
+  return { DATA_DIR, ctx };
+}
+function request(ctx, { method = 'GET', url = '/api/desempaque-360/overview', token = 'leader-token', body } = {}) {
+  const req = new EventEmitter();
+  req.method = method; req.url = url;
+  req.headers = { authorization: 'Bearer ' + token };
+  const result = {};
+  const res = {
+    writeHead(status, headers) { result.status = status; result.headers = headers; },
+    end(data) { result.body = data ? JSON.parse(data) : null; },
+  };
+  const handled = handle(req, res, ctx);
+  if (body !== undefined) {
+    req.emit('data', Buffer.from(JSON.stringify(body)));
+    req.emit('end');
+  }
+  return new Promise(resolve => setImmediate(() => resolve({ handled, ...result })));
+}
+const base = (action, station, requestId, extra = {}) => ({
+  action, station, requestId, shiftType: 'night', operatingDate: '2026-12-16', ...extra,
+});
+
+test('líder puede registrar el ciclo completo; el turno noche conserva la fecha operativa al cruzar medianoche', async t => {
+  const { DATA_DIR, ctx } = fixture();
+  t.after(() => fs.rmSync(DATA_DIR, { recursive: true, force: true }));
+  const created = await request(ctx, { method: 'POST', url: '/api/desempaque-360/events', body: base('request-pallet', 1, 'request-night-000001', { model: 'NKD', pallet: 'EST-001' }) });
+  assert.equal(created.status, 200);
+  const op = created.body.operation;
+  assert.equal(op.shiftId, 'Noche:2026-12-16');
+  assert.equal(op.status, 'waiting_warehouse');
+
+  const received = await request(ctx, { method: 'POST', url: '/api/desempaque-360/events', body: base('receive-pallet', 1, 'receive-night-000001', { operationId: op.id }) });
+  assert.equal(received.status, 200);
+  const started = await request(ctx, { method: 'POST', url: '/api/desempaque-360/events', body: base('start-unpack', 1, 'start-night-000001', { operationId: op.id, worker: 'Operario 1' }) });
+  assert.equal(started.status, 200);
+  const paused = await request(ctx, { method: 'POST', url: '/api/desempaque-360/events', body: base('pause', 1, 'pause-night-000001', { operationId: op.id, reason: 'Cambio de herramienta' }) });
+  assert.equal(paused.status, 200);
+  const resumed = await request(ctx, { method: 'POST', url: '/api/desempaque-360/events', body: base('resume', 1, 'resume-night-000001', { operationId: op.id }) });
+  assert.equal(resumed.status, 200);
+  const closed = await request(ctx, { method: 'POST', url: '/api/desempaque-360/events', body: base('close', 1, 'close-night-000001', { operationId: op.id, expectedUnits: 10, receivedUnits: 9 }) });
+  assert.equal(closed.status, 200);
+  assert.equal(closed.body.operation.status, 'closed');
+  assert.equal(closed.body.operation.shiftId, 'Noche:2026-12-16');
+  assert.equal(closed.body.operation.quality.shortage, 1);
+  assert.equal(closed.body.operation.events.length, 6);
+});
+
+test('reintento idempotente no duplica solicitud y un puesto no admite dos operaciones abiertas', async t => {
+  const { DATA_DIR, ctx } = fixture();
+  t.after(() => fs.rmSync(DATA_DIR, { recursive: true, force: true }));
+  const body = base('request-pallet', 2, 'request-night-000002', { model: 'CHR', pallet: 'EST-002' });
+  const first = await request(ctx, { method: 'POST', url: '/api/desempaque-360/events', body });
+  const retry = await request(ctx, { method: 'POST', url: '/api/desempaque-360/events', body });
+  const conflict = await request(ctx, { method: 'POST', url: '/api/desempaque-360/events', body: base('request-pallet', 2, 'request-night-000003', { model: 'NKD', pallet: 'EST-003' }) });
+  assert.equal(first.status, 200);
+  assert.equal(retry.body.duplicate, true);
+  assert.equal(conflict.status, 409);
+});
+
+test('Supervisor consulta pero no puede registrar; no existe ruta de borrado', async t => {
+  const { DATA_DIR, ctx } = fixture();
+  t.after(() => fs.rmSync(DATA_DIR, { recursive: true, force: true }));
+  const view = await request(ctx, { token: 'super-token' });
+  assert.equal(view.status, 200);
+  assert.equal(view.body.canWrite, false);
+  const denied = await request(ctx, { method: 'POST', url: '/api/desempaque-360/events', token: 'super-token', body: base('request-pallet', 3, 'request-night-000004', { model: 'NKD', pallet: 'EST-004' }) });
+  assert.equal(denied.status, 403);
+  const deletion = await request(ctx, { method: 'DELETE', url: '/api/desempaque-360/events' });
+  assert.equal(deletion.status, 404);
+});
