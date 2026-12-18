@@ -57,3 +57,15 @@ El prototipo incorpora selectores visuales de modelo y referencia; el selector d
 - Si el turno Noche cruza la medianoche, la operación conserva el turno Noche y la fecha operativa de inicio del turno; no se parte en dos días calendario.
 - Guardar turno, fecha operativa y timestamps del servidor en cada evento. Los coordinadores pueden corregir una asignación de turno solo con motivo y auditoría.
 - Los cierres deben mostrar resumen independiente de cada turno y pendientes transferidos al siguiente turno.
+
+## Primera integración técnica (rama de desarrollo)
+- El módulo usa rutas aisladas `/api/desempaque-360/overview` y `/api/desempaque-360/events`; no modifica los endpoints de producción existentes.
+- Los eventos se guardan en `DATA_DIR/desempaque-360/operations.json`, separados del estado de Control de Canastas. Escritura atómica, identificador idempotente por solicitud y bitácora de eventos.
+- La sesión se valida con el inicio de sesión existente. Roles habilitados: Admin, Coordinador y LiderDesempaque para registrar; Supervisor y Numerario solo consultan.
+- El administrador puede crear cuentas con los roles Numerario y LiderDesempaque desde la gestión de usuarios existente. Las contraseñas siguen el mecanismo de autenticación actual de AKT.
+- El líder registra solicitud, recepción, inicio, pausas, reanudación y cierre. Las cantidades esperadas/recibidas, faltantes, sobrantes, daños y observaciones quedan asociadas al cierre.
+- La interfaz ya consulta los ocho puestos desde el servidor y calcula resúmenes Día/Noche a partir de operaciones cerradas. No usa cifras de muestra.
+- Las operaciones conservan `shiftId = turno + fecha operativa`; los eventos posteriores deben usar el turno y fecha originales, incluso si la operación cruza medianoche.
+- La integración del catálogo real de referencias y fotos AKT todavía está pendiente. El selector de referencia no debe tratarse como funcional hasta completar esa conexión.
+- Esta primera capa usa almacenamiento JSON persistente aislado y está pensada para una sola instancia del servicio. Antes de producción se debe validar respaldo/recuperación, concurrencia bajo carga y decidir si se migra a una base de datos transaccional para múltiples instancias.
+- No desplegar en producción ni fusionar a `main` hasta completar pruebas funcionales, autorización por perfil, concurrencia, recuperación y verificación de que el servicio AKT existente no cambió.
