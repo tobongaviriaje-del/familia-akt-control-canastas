@@ -33,7 +33,7 @@ async function request(baseUrl,route,{token,method='GET',body}={}){
 test('recuerda el lote seleccionado por patinador y modelo después de iniciar sesión de nuevo',async t=>{
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'akt-work-lot-selection-'));
  const dataDir=path.join(temp,'data');fs.mkdirSync(dataDir,{recursive:true});fs.mkdirSync(path.join(temp,'public'));
- fs.copyFileSync(path.join(repoRoot,'server.js'),path.join(temp,'server.js'));
+ fs.copyFileSync(path.join(repoRoot,'server.js'),path.join(temp,'server.js'));fs.mkdirSync(path.join(temp,'lib'),{recursive:true});fs.copyFileSync(path.join(repoRoot,'lib/desempaque-360.js'),path.join(temp,'lib/desempaque-360.js'));
  const state={users:{
   patinador1:{pass:'Patinador123',role:'Patinador',name:'Patinador Uno',puestos:['PRE 1']},
   patinador2:{pass:'Patinador456',role:'Patinador',name:'Patinador Dos',puestos:['PRE 1']}
