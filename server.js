@@ -2,6 +2,7 @@
 const fs=require('fs');
 const zlib=require('zlib');
 const path=require('path');
+const handleDesempaque360=require('./lib/desempaque-360');
 
 const PORT=process.env.PORT||8080;
 const ROOT=path.join(__dirname,'public');
@@ -1384,6 +1385,7 @@ if(queued&&queued.modeloActual&&Array.isArray(queued.tasks)&&queued.tasks.length
 writeState(state);const responseState=JSON.parse(JSON.stringify(state));delete responseState.patinadoresAuth;for(const user of Object.values(responseState.users||{})){if(!user||typeof user!=='object')continue;delete user.pass;delete user.passDia;delete user.passNoche;}res.writeHead(200,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(responseState));
 }catch(e){console.error('Error guardando estado:',e);res.writeHead(400);res.end(JSON.stringify({error:'JSON invalido'}));}});return;
 }
+if(handleDesempaque360(req,res,{sessions,authorized,readStateSnapshot,DATA_DIR}))return;
 if(p==='/favicon.ico'&&req.method==='GET'){
  return fs.readFile(path.join(ROOT,'icon.svg'),(err,data)=>{
   if(err){res.writeHead(404);return res.end('Not found');}
