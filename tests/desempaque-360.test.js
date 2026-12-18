@@ -12,10 +12,12 @@ function fixture(tasks = []) {
   const sessions = new Map([
     ['leader-token', { username: 'lider', expires: Date.now() + 60000 }],
     ['super-token', { username: 'supervisor', expires: Date.now() + 60000 }],
+    ['coord-token', { username: 'coordinador', expires: Date.now() + 60000 }],
   ]);
   const users = {
     lider: { role: 'LiderDesempaque', name: 'Líder' },
     supervisor: { role: 'Supervisor', name: 'Supervisor' },
+    coordinador: { role: 'Coordinador', name: 'Coordinador' },
   };
   const ctx = {
     DATA_DIR, sessions,
@@ -120,4 +122,27 @@ test('catálogo de referencias es de solo lectura y CHR identifica por número a
   assert.equal(nkd.body.references[0].ean,'770123');
   const invalid = await request(ctx, { url:'/api/desempaque-360/references?model=MODEL-X' });
   assert.equal(invalid.status,400);
+});
+
+test('Coordinación corrige una operación cerrada dejando intacto el evento original y registrando auditoría', async t => {
+  const { DATA_DIR, ctx } = fixture();
+  t.after(() => fs.rmSync(DATA_DIR, { recursive:true, force:true }));
+  const baseUrl='/api/desempaque-360/events';
+  const created=await request(ctx,{method:'POST',url:baseUrl,body:base('request-pallet',4,'request-correct-0001',{model:'NKD',pallet:'EST-004'})});
+  const op=created.body.operation;
+  await request(ctx,{method:'POST',url:baseUrl,body:base('receive-pallet',4,'receive-correct-001',{operationId:op.id})});
+  await request(ctx,{method:'POST',url:baseUrl,body:base('start-unpack',4,'start-correct-00001',{operationId:op.id,worker:'Operario A'})});
+  const closed=await request(ctx,{method:'POST',url:baseUrl,body:base('close',4,'close-correct-0001',{operationId:op.id,expectedUnits:10,receivedUnits:8})});
+  assert.equal(closed.status,200);
+  const correction=await request(ctx,{method:'POST',url:baseUrl,token:'coord-token',body:base('correct',4,'correct-audit-0001',{operationId:op.id,reason:'Verificación del documento original',changes:{quality:{expectedUnits:12,receivedUnits:8,observations:'Conteo corregido'}}})});
+  assert.equal(correction.status,200);
+  assert.equal(correction.body.operation.quality.shortage,4);
+  const closeEvent=correction.body.operation.events.find(event=>event.action==='close');
+  const correctionEvent=correction.body.operation.events.find(event=>event.action==='correct');
+  assert.equal(closeEvent.details.quality.expectedUnits,10);
+  assert.equal(correctionEvent.details.reason,'Verificación del documento original');
+  assert.equal(correctionEvent.details.before.quality.expectedUnits,10);
+  assert.equal(correctionEvent.details.after.quality.expectedUnits,12);
+  const denied=await request(ctx,{method:'POST',url:baseUrl,token:'super-token',body:base('correct',4,'correct-denied-0001',{operationId:op.id,reason:'No autorizado',changes:{worker:'Otro'}})});
+  assert.equal(denied.status,403);
 });
