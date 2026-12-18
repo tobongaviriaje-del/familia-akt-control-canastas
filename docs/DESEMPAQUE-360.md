@@ -87,3 +87,13 @@ El prototipo incorpora selectores visuales de modelo y referencia; el selector d
 - Toda corrección exige motivo y registra valores anteriores y nuevos en el evento de auditoría.
 - El evento original de cierre y los eventos anteriores no se sobrescriben ni eliminan.
 - Supervisor, Numerario y Líder no pueden ejecutar correcciones administrativas.
+
+
+## Verificación por referencia en el cierre (rama de desarrollo)
+
+- El cierre de una estiba presenta una fila por referencia del modelo seleccionado, consultada desde el catálogo AKT.
+- La cantidad esperada se muestra desde el estándar existente y no se puede alterar desde el formulario de cierre.
+- El líder registra unidades recibidas, daños y observaciones por cada referencia.
+- El servidor valida que cada referencia pertenezca al modelo de la estiba, que no haya líneas duplicadas, que la cantidad esperada coincida con el catálogo y que los totales coincidan con la suma de las líneas.
+- El historial conserva el detalle individual y el agregado de faltantes/sobrantes. Los cierres anteriores sin detalle siguen siendo compatibles y no se reescriben.
+- La validación automatizada cubre detalle correcto, cantidades esperadas alteradas y discrepancias entre líneas y totales.
