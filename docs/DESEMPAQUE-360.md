@@ -69,3 +69,13 @@ El prototipo incorpora selectores visuales de modelo y referencia; el selector d
 - La integración del catálogo real de referencias y fotos AKT todavía está pendiente. El selector de referencia no debe tratarse como funcional hasta completar esa conexión.
 - Esta primera capa usa almacenamiento JSON persistente aislado y está pensada para una sola instancia del servicio. Antes de producción se debe validar respaldo/recuperación, concurrencia bajo carga y decidir si se migra a una base de datos transaccional para múltiples instancias.
 - No desplegar en producción ni fusionar a `main` hasta completar pruebas funcionales, autorización por perfil, concurrencia, recuperación y verificación de que el servicio AKT existente no cambió.
+
+
+## Integración de catálogo y fotografías (rama de desarrollo)
+
+- La ruta autenticada `GET /api/desempaque-360/references?model=` consulta las tareas/estándares existentes de Familia AKT y devuelve referencias agrupadas por modelo y puesto.
+- Las fotografías se resuelven desde los manifiestos existentes en `DATA_DIR/reference-photos/<modelKey>/manifest.json`; la interfaz carga la imagen usando la sesión autenticada, sin hacer públicos los archivos.
+- La identificación CHR usa `numeroReferencia + puesto`; no depende del EAN. La importación del manifiesto CHR admite EAN vacío si el número de referencia y el puesto están presentes.
+- Roles `LiderDesempaque`, `Supervisor` y `Numerario` pueden consultar las fotografías a través de la sesión del módulo; la carga/administración de fotografías sigue reservada al administrador.
+- Esta conexión no copia ni modifica los registros de Control de Canastas. Si una referencia no tiene foto asociada en el manifiesto existente, la interfaz informa esa condición; no oculta ni elimina la referencia.
+- La conexión está implementada en la rama de desarrollo, pendiente de pruebas integrales con los datos reales y revisión de permisos antes de integrar o desplegar.
