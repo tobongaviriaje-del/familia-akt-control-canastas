@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const handle = require('../lib/desempaque-360');
 
-function fixture() {
+function fixture(tasks = []) {
   const DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'desempaque360-'));
   const sessions = new Map([
     ['leader-token', { username: 'lider', expires: Date.now() + 60000 }],
@@ -24,7 +24,7 @@ function fixture() {
       const session = sessions.get(token);
       return !!session && session.expires > Date.now();
     },
-    readStateSnapshot() { return { users }; },
+    readStateSnapshot() { return { users, tasks }; },
   };
   return { DATA_DIR, ctx };
 }
@@ -95,4 +95,29 @@ test('Supervisor consulta pero no puede registrar; no existe ruta de borrado', a
   assert.equal(denied.status, 403);
   const deletion = await request(ctx, { method: 'DELETE', url: '/api/desempaque-360/events' });
   assert.equal(deletion.status, 404);
+});
+
+test('catálogo de referencias es de solo lectura y CHR identifica por número aunque no tenga EAN', async t => {
+  const tasks = [
+    { id:'chr-ref-1', standardNKD:true, standardMoto:'CHR', numeroReferencia:'125', ean:'', producto:'Referencia CHR', puesto:'PRE 22', cantidad:4 },
+    { id:'nkd-ref-1', standardNKD:true, standardMoto:'NKD', ean:'770123', producto:'Referencia NKD', puesto:'PRE 01', cantidad:8 },
+  ];
+  const { DATA_DIR, ctx } = fixture(tasks);
+  t.after(() => fs.rmSync(DATA_DIR, { recursive: true, force: true }));
+  const chrDir = path.join(DATA_DIR, 'reference-photos', 'chr');
+  fs.mkdirSync(chrDir, { recursive:true });
+  fs.writeFileSync(path.join(chrDir,'manifest.json'), JSON.stringify({ items:{
+    '125|pre 22': { numeroReferencia:'125', ean:'', puesto:'PRE 22', photos:[{ file:'a'.repeat(40)+'.webp', alt:'Foto CHR' }] }
+  }}));
+  const chr = await request(ctx, { url:'/api/desempaque-360/references?model=CHR' });
+  assert.equal(chr.status,200);
+  assert.equal(chr.body.references.length,1);
+  assert.equal(chr.body.references[0].referenceNumber,'125');
+  assert.equal(chr.body.references[0].photos.length,1);
+  assert.equal(chr.body.references[0].photos[0].url,'/api/reference-photos/chr/'+('a'.repeat(40))+'.webp');
+  const nkd = await request(ctx, { url:'/api/desempaque-360/references?model=NKD' });
+  assert.equal(nkd.body.references.length,1);
+  assert.equal(nkd.body.references[0].ean,'770123');
+  const invalid = await request(ctx, { url:'/api/desempaque-360/references?model=MODEL-X' });
+  assert.equal(invalid.status,400);
 });
