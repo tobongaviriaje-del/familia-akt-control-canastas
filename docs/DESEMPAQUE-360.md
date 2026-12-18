@@ -34,3 +34,16 @@
 
 ## Estado inicial
 Se creó la rama feature/desempaque-360 y un prototipo visual independiente. El prototipo muestra datos ficticios y no escribe datos reales. Siguientes pasos: integrar endpoints persistentes y autenticación/roles, conectar la interfaz y ejecutar pruebas antes de solicitar despliegue.
+
+
+## Catálogo de motos y referencias
+Modelos identificados en la aplicación AKT existente:
+- NKD
+- CR4 125
+- CR4 150
+- XRS-180
+- CHR
+
+La pantalla de desempaque debe filtrar las referencias por el modelo seleccionado y leer el estándar vigente del catálogo ya guardado en Familia AKT (incluidos código/identificador, descripción, EAN cuando aplique, cantidades objetivo y puesto). No crear una segunda lista manual que se desincronice. Para CHR, conservar las referencias identificadas por número de referencia incluso cuando el EAN esté vacío o sea 0. Conservar las fotos de referencias y sus asociaciones actuales; no ocultarlas ni eliminarlas como optimización. Mostrar una foto asociada cuando la referencia la tenga.
+
+El prototipo incorpora selectores visuales de modelo y referencia; el selector de referencias queda pendiente de conectarse al catálogo real y por ahora no inventa referencias.
