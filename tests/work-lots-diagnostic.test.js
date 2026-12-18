@@ -12,7 +12,7 @@ async function waitForHealth(url,child){const deadline=Date.now()+8000;while(Dat
 async function request(base,route,{token,method='GET',body}={}){const headers={};if(token)headers.Authorization='Bearer '+token;if(body!==undefined)headers['Content-Type']='application/json';const response=await fetch(base+route,{method,headers,body:body===undefined?undefined:JSON.stringify(body)});const raw=await response.text();let data;try{data=JSON.parse(raw);}catch{data=raw;}return {status:response.status,data};}
 test('diagnóstico NKD KK711 es Admin-only, limitado y no modifica work-lots.json',async t=>{
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'akt-nkd-diagnostic-')),dataDir=path.join(temp,'data');
- fs.mkdirSync(dataDir,{recursive:true});fs.mkdirSync(path.join(temp,'public'));fs.copyFileSync(path.join(repoRoot,'server.js'),path.join(temp,'server.js'));
+ fs.mkdirSync(dataDir,{recursive:true});fs.mkdirSync(path.join(temp,'public'));fs.copyFileSync(path.join(repoRoot,'server.js'),path.join(temp,'server.js'));fs.mkdirSync(path.join(temp,'lib'),{recursive:true});fs.copyFileSync(path.join(repoRoot,'lib/desempaque-360.js'),path.join(temp,'lib/desempaque-360.js'));
  fs.writeFileSync(path.join(dataDir,'state.json'),JSON.stringify({users:{admin:{pass:'AdminDiagnostic123',role:'Admin'},supervisor:{pass:'SupervisorDiagnostic123',role:'Supervisor'},patinador:{pass:'PatinadorDiagnostic123',role:'Patinador'}},tasks:[]}));
  const lots=[{id:'lot-711',model:'NKD',number:7,codigoLoteOperacion:'KK711',tasks:[
   {id:'REF-1',puesto:'PRE 1',lote:100,cantidad:100,entregado:30,entregas:[{cantidad:20,canastasFisicas:1},{cantidad:10,canastasFisicas:0}],correcciones:[]},
