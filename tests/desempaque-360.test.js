@@ -94,6 +94,7 @@ test('Supervisor consulta pero no puede registrar; no existe ruta de borrado', a
   t.after(() => fs.rmSync(DATA_DIR, { recursive: true, force: true }));
   const view = await request(ctx, { token: 'super-token' });
   assert.equal(view.status, 200);
+  assert.equal(view.handled, true);
   assert.equal(view.body.canWrite, false);
   const denied = await request(ctx, { method: 'POST', url: '/api/desempaque-360/events', token: 'super-token', body: base('request-pallet', 3, 'request-night-000004', { model: 'NKD', pallet: 'EST-004' }) });
   assert.equal(denied.status, 403);
@@ -115,6 +116,7 @@ test('catálogo de referencias es de solo lectura y CHR identifica por número a
   }}));
   const chr = await request(ctx, { url:'/api/desempaque-360/references?model=CHR' });
   assert.equal(chr.status,200);
+  assert.equal(chr.handled,true);
   assert.equal(chr.body.references.length,1);
   assert.equal(chr.body.references[0].referenceNumber,'125');
   assert.equal(chr.body.references[0].photos.length,0); // EAN vacío: conservar referencia, no inventar asociación fotográfica.
