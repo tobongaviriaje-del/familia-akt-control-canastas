@@ -13,11 +13,13 @@ function fixture(tasks = []) {
     ['leader-token', { username: 'lider', expires: Date.now() + 60000 }],
     ['super-token', { username: 'supervisor', expires: Date.now() + 60000 }],
     ['coord-token', { username: 'coordinador', expires: Date.now() + 60000 }],
+    ['admin-token', { username: 'admin', expires: Date.now() + 60000 }],
   ]);
   const users = {
     lider: { role: 'LiderDesempaque', name: 'Líder' },
     supervisor: { role: 'Supervisor', name: 'Supervisor' },
     coordinador: { role: 'Coordinador', name: 'Coordinador' },
+    admin: { role: 'Admin', name: 'Administrador' },
   };
   const ctx = {
     DATA_DIR, sessions,
@@ -122,6 +124,36 @@ test('catálogo de referencias es de solo lectura y CHR identifica por número a
   assert.equal(nkd.body.references[0].ean,'770123');
   const invalid = await request(ctx, { url:'/api/desempaque-360/references?model=MODEL-X' });
   assert.equal(invalid.status,400);
+});
+
+
+test('Admin importa catálogo aislado y las referencias devuelven cantidades estándar y fotos asociadas', async t => {
+  const { DATA_DIR, ctx } = fixture();
+  t.after(() => fs.rmSync(DATA_DIR, { recursive:true, force:true }));
+  const catalog = { version:1, source:'Prueba AKT', models:{
+    'NKD':[{id:'nkd:1:pre01',ean:'7701234567890',referenceNumber:'',description:'Referencia NKD',station:'Pre01',expectedUnits:600}],
+    'CR4 125':[{id:'cr4125:1:pre01',ean:'7701234567891',referenceNumber:'',description:'Referencia CR4 125',station:'Pre01',expectedUnits:270}],
+    'CR4 150':[{id:'cr4150:1:pre01',ean:'7701234567892',referenceNumber:'',description:'Referencia CR4 150',station:'Pre01',expectedUnits:110}],
+    'XRS-180':[{id:'xrs:1:pre01',ean:'7701234567893',referenceNumber:'',description:'Referencia XRS',station:'Pre01',expectedUnits:62}],
+    'CHR':[{id:'chr:1:pre01',ean:'',referenceNumber:'1',description:'Referencia CHR sin EAN',station:'Pre01',expectedUnits:300}]
+  }};
+  const denied=await request(ctx,{method:'POST',url:'/api/desempaque-360/catalog',token:'coord-token',body:catalog});
+  assert.equal(denied.status,403);
+  const imported=await request(ctx,{method:'POST',url:'/api/desempaque-360/catalog',token:'admin-token',body:catalog});
+  assert.equal(imported.status,200);
+  assert.equal(imported.body.models['XRS-180'],1);
+  const chr=await request(ctx,{url:'/api/desempaque-360/references?model=CHR'});
+  assert.equal(chr.status,200);
+  assert.equal(chr.body.references.length,1);
+  assert.equal(chr.body.references[0].expectedUnits,300);
+  assert.equal(chr.body.references[0].ean,'');
+  const nkd=await request(ctx,{url:'/api/desempaque-360/references?model=NKD'});
+  assert.equal(nkd.body.references[0].expectedUnits,600);
+  const invalid={...catalog,models:{...catalog.models,NKD:[{...catalog.models.NKD[0],expectedUnits:0}]}};
+  const rejected=await request(ctx,{method:'POST',url:'/api/desempaque-360/catalog',token:'admin-token',body:invalid});
+  assert.equal(rejected.status,400);
+  const retained=await request(ctx,{url:'/api/desempaque-360/references?model=NKD'});
+  assert.equal(retained.body.references[0].expectedUnits,600);
 });
 
 test('Coordinación corrige una operación cerrada dejando intacto el evento original y registrando auditoría', async t => {
