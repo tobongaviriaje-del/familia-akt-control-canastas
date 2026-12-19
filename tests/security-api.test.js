@@ -62,11 +62,6 @@ test('protege credenciales, cambios administrativos y cierre de jornada', async 
     tasks: [{ id: 'T-1', standardNKD: true, standardMoto: 'NKD', lote: 10, cantidad: 10, entregado: 2, estado: 'Parcial', puesto: 'PRE 1', entregas: [], entrega: null, canastasEntregadas: 0, confirmacionesCanastas: [], correcciones: [] }]
   }, null, 2));
 
-  fs.writeFileSync(path.join(dataDir, 'work-lots.json'), JSON.stringify([{ id: 'LOT-1', model: 'NKD', number: 711, tasks: [{ id: 'WL-1', entregado: 4 }] }]));
-  fs.writeFileSync(path.join(dataDir, 'work-lot-selections.json'), JSON.stringify({ 'patinador|NKD': { lotId: 'LOT-1' } }));
-  fs.mkdirSync(path.join(dataDir, 'history'));
-  fs.writeFileSync(path.join(dataDir, 'history', 'jornada-prueba.json'), JSON.stringify({ tasks: [{ id: 'OLD-1', entregado: 8 }] }));
-
   const port = await freePort();
   const baseUrl = 'http://127.0.0.1:' + port;
   const child = spawn(process.execPath, ['server.js'], {
@@ -117,6 +112,11 @@ test('protege credenciales, cambios administrativos y cierre de jornada', async 
   assert.equal(exportWithoutSession.status, 401, 'la exportación debe exigir sesión');
   const exportSupervisor = await request(baseUrl, '/api/admin/data-export', { token: supervisorToken });
   assert.equal(exportSupervisor.status, 403, 'Supervisor no puede descargar la copia integral');
+  fs.writeFileSync(path.join(dataDir, 'work-lots.json'), JSON.stringify([{ id: 'LOT-1', model: 'NKD', number: 711, tasks: [{ id: 'WL-1', entregado: 4 }] }]));
+  fs.writeFileSync(path.join(dataDir, 'work-lot-selections.json'), JSON.stringify({ 'patinador|NKD': { lotId: 'LOT-1' } }));
+  fs.mkdirSync(path.join(dataDir, 'history'));
+  fs.writeFileSync(path.join(dataDir, 'history', 'jornada-prueba.json'), JSON.stringify({ tasks: [{ id: 'OLD-1', entregado: 8 }] }));
+
   const stateBeforeExport = fs.readFileSync(path.join(dataDir, 'state.json'), 'utf8');
   const exportAdmin = await request(baseUrl, '/api/admin/data-export', { token: adminToken });
   assert.equal(exportAdmin.status, 200, 'Admin puede descargar la copia de auditoría');
