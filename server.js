@@ -71,10 +71,7 @@ async function sendAssistantResponse(res,payload,question){
 
 function authorized(req){const h=String(req.headers.authorization||'');const token=h.startsWith('Bearer ')?h.slice(7):'';const session=sessions.get(token);if(!session)return false;if(session.expires<Date.now()){sessions.delete(token);return false;}session.expires=Date.now()+SESSION_TTL;return true;}
 
-// Las cuentas se crean explícitamente. Nunca se restaura una contraseña
-// administrativa conocida ni se recrean usuarios borrados al leer el estado.
-const retiredPatinadores=['juanesteban','jorge','hamilton'];
-
+// Las lecturas del estado no eliminan cuentas ni cambian roles.
 function ensureState(){
 fs.mkdirSync(DATA_DIR,{recursive:true});
 if(!fs.existsSync(STATE_FILE)){
@@ -89,10 +86,6 @@ ensureState();
 try{
 const s=JSON.parse(fs.readFileSync(STATE_FILE,'utf8'));
 if(!s.users||typeof s.users!=='object'||Array.isArray(s.users))s.users={};
-let usersChanged=false;
-for(const key of [...retiredPatinadores,'mesanin']){if(Object.prototype.hasOwnProperty.call(s.users,key)){delete s.users[key];usersChanged=true;}}
-if(usersChanged)writeState(s);
-if(s.users.fredy && s.users.fredy.role==='Admin'){s.users.fredy.role='Supervisor';writeState(s);}
 if(!Array.isArray(s.tasks))s.tasks=[];
 if(!Array.isArray(s.lpnCatalog))s.lpnCatalog=[];
 if(!Array.isArray(s.freeDeliveries))s.freeDeliveries=[];
@@ -695,7 +688,7 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
      return {name:String(user.name||user.nombre||username),percentage:assignedUnits?Math.min(100,100*ownDelivered/assignedUnits):0};
     }).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name,'es'));
     return {id:lot.id,model:lot.model,number:lot.number,codigoLoteOperacion:lot.codigoLoteOperacion,percentage:totalUnits?Math.min(100,100*deliveredUnits/totalUnits):0,patinadores};
-   });
+   }).sort((a,b)=>a.percentage-b.percentage||a.model.localeCompare(b.model,'es')||a.number-b.number);
    return sendJson(res,200,{ok:true,soloLectura:true,role:viewer.role,source:'patinador-selections+work-lots',lots:supervisorLots});
   }
   return sendJson(res,200,{ok:true,soloLectura:true,role:viewer.role,source:'patinador-selections+work-lots',lots});
