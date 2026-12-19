@@ -259,6 +259,8 @@ function validateWorkLot(saved,incoming,user,username){
   byId.get(key).push(task);
  }
  const protectedFields=[...WORK_LOT_DELIVERY_FIELDS,...WORK_LOT_CAPACITY_FIELDS,...WORK_LOT_OPERATION_FIELDS];
+ const allowedActors=new Set([user&&user.name,user&&user.nombre,username].map(workLotNorm).filter(Boolean));
+ const eventBelongsToActor=event=>{const actor=workLotNorm(event&&(event.patinador||event.username||event.usuario||event.nombrePatinador||event.nombre));return !!actor&&allowedActors.has(actor);};
  const result=[];
  for(const old of saved){
   const key=String(old.id),candidates=byId.get(key);
@@ -277,7 +279,7 @@ function validateWorkLot(saved,incoming,user,username){
   const capacityChanged=WORK_LOT_CAPACITY_FIELDS.some(k=>stableWorkString(old[k]??null)!==stableWorkString(candidate[k]??null));
   if(newDelivered>target)throw new Error('La entrega no puede superar el lote.');
   if(capacityChanged){
-   if(newDelivered!==oldDelivered||stableWorkString(newEvents)!==stableWorkString(oldEvents)||stableWorkString(newConf)!==stableWorkString(oldConf)||stableWorkString(newCorrections)!==stableWorkString(oldCorrections))throw new Error('Guarda la capacidad por separado de las entregas.');
+   if(newDelivered!==oldDelivered||workLotNumber(candidate.canastasEntregadas)!==workLotNumber(old.canastasEntregadas)||stableWorkString(newEvents)!==stableWorkString(oldEvents)||stableWorkString(newConf)!==stableWorkString(oldConf)||stableWorkString(newCorrections)!==stableWorkString(oldCorrections))throw new Error('Guarda la capacidad por separado de las entregas y conserva el acumulado de canastas físicas.');
    const cap=workLotNumber(candidate.cantidadCanasta),baskets=workLotNumber(candidate.numCanastas);
    if(!Number.isInteger(cap)||cap<1||String(candidate.cantidadCanastaRaw??'')!==String(cap))throw new Error('La capacidad debe ser un entero válido.');
    const expected=target>0?Math.ceil(target/cap):baskets;
@@ -296,16 +298,17 @@ function validateWorkLot(saved,incoming,user,username){
    const movement=newEvents[newEvents.length-1],physical=workLotNumber(movement&&movement.canastasFisicas);
    if(physical!==0&&(!Number.isInteger(physical)||physical<1))throw new Error('La cantidad de canastas físicas no es válida.');
    if(workLotNumber(movement&&movement.cantidad)!==newDelivered-oldDelivered)throw new Error('La cantidad del movimiento no coincide.');
+   if(!eventBelongsToActor(movement))throw new Error('La entrega debe quedar atribuida al patinador autenticado.');
    const expected=newDelivered>=target?'Entregada':'Parcial';
    if(candidate.estado!==expected||stableWorkString(candidate.entrega||null)!==stableWorkString(movement))throw new Error('El estado de entrega no coincide.');
    if(newConf.length!==oldConf.length+(physical>0?1:0)||!oldConf.every((e,i)=>stableWorkString(e)===stableWorkString(newConf[i])))throw new Error('La confirmación de canastas no coincide.');
-   if(physical>0){const last=newConf[newConf.length-1];if(workLotNumber(last&&last.cantidad)!==physical||workLotNumber(last&&last.unidades)!==newDelivered-oldDelivered||workLotNumber(candidate.canastasEntregadas)!==workLotNumber(old.canastasEntregadas)+physical)throw new Error('Las canastas físicas no coinciden con las unidades.');}
+   if(physical>0){const last=newConf[newConf.length-1];if(!eventBelongsToActor(last))throw new Error('La confirmación de canastas debe pertenecer al patinador autenticado.');if(workLotNumber(last&&last.cantidad)!==physical||workLotNumber(last&&last.unidades)!==newDelivered-oldDelivered||workLotNumber(candidate.canastasEntregadas)!==workLotNumber(old.canastasEntregadas)+physical)throw new Error('Las canastas físicas no coinciden con las unidades.');}
    else if(stableWorkString(newConf)!==stableWorkString(oldConf)||workLotNumber(candidate.canastasEntregadas)!==workLotNumber(old.canastasEntregadas))throw new Error('No se permiten cambios en las canastas físicas.');
   }else{
    if(stableWorkString(newEvents)!==stableWorkString(oldEvents)||stableWorkString(newCorrections)!==stableWorkString(oldCorrections)||candidate.estado!==old.estado||stableWorkString(candidate.entrega||null)!==stableWorkString(old.entrega||null))throw new Error('No se permiten cambios en el historial de entregas.');
    if(!capacityChanged){
     const added=newConf.length===oldConf.length+1&&oldConf.every((e,i)=>stableWorkString(e)===stableWorkString(newConf[i]));
-    if(added){const last=newConf[newConf.length-1],n=workLotNumber(last&&last.cantidad);if(last.soloConteo!==true||n<1||!Number.isInteger(n)||workLotNumber(last.unidades)!==0||workLotNumber(candidate.canastasEntregadas)!==workLotNumber(old.canastasEntregadas)+n)throw new Error('El conteo de canastas no es válido.');}
+    if(added){const last=newConf[newConf.length-1],n=workLotNumber(last&&last.cantidad);if(!eventBelongsToActor(last))throw new Error('El conteo de canastas debe pertenecer al patinador autenticado.');if(last.soloConteo!==true||n<1||!Number.isInteger(n)||workLotNumber(last.unidades)!==0||workLotNumber(candidate.canastasEntregadas)!==workLotNumber(old.canastasEntregadas)+n)throw new Error('El conteo de canastas no es válido.');}
     else if(stableWorkString(newConf)!==stableWorkString(oldConf)||workLotNumber(candidate.canastasEntregadas)!==workLotNumber(old.canastasEntregadas))throw new Error('No se permiten cambios en las canastas físicas.');
    }
   }
