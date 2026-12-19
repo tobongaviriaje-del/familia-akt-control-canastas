@@ -19,7 +19,8 @@ test('el código de operación pertenece al lote seleccionado y es visible para 
  await waitForHealth(baseUrl,child);
  const login1=await request(baseUrl,'/api/login',{method:'POST',body:{username:'patinador1',password:'TestDia123'}});assert.equal(login1.status,200);const token1=login1.data.token;
  const login2=await request(baseUrl,'/api/login',{method:'POST',body:{username:'patinador2',password:'TestDia123'}});assert.equal(login2.status,200);const token2=login2.data.token;
- const initial=await request(baseUrl,'/api/work-lots?model=CHR&username=patinador1',{token:token1});assert.equal(initial.status,200);assert.equal(initial.data.lot.codigoLoteOperacion,'');const first=initial.data.lot;
+ const initialRead=await request(baseUrl,'/api/work-lots?model=CHR&username=patinador1',{token:token1});assert.equal(initialRead.status,404,'GET no debe crear el primer lote ni guardar una selección');
+ const initial=await request(baseUrl,'/api/work-lots',{token:token1,method:'POST',body:{action:'ensure',username:'patinador1',model:'CHR'}});assert.equal(initial.status,200,JSON.stringify(initial.data));assert.equal(initial.data.lot.codigoLoteOperacion,'');const first=initial.data.lot;
  const adminLogin=await request(baseUrl,'/api/login',{method:'POST',body:{username:'admin',password:'AdminTest123'}});assert.equal(adminLogin.status,200);const beforeStart=await request(baseUrl,'/api/admin/work-lots/progress',{token:adminLogin.data.token});assert.equal(beforeStart.status,200);assert.equal(beforeStart.data.lots.length,0,'abrir el lote no debe marcarlo como iniciado');
  const started=await request(baseUrl,'/api/work-lots',{token:token1,method:'POST',body:{action:'select',username:'patinador1',model:'CHR',lotId:first.id}});assert.equal(started.status,200);const afterStart=await request(baseUrl,'/api/admin/work-lots/progress',{token:adminLogin.data.token});assert.equal(afterStart.status,200);assert.equal(afterStart.data.lots.length,0,'seleccionar un lote sin registrar producción real no debe hacerlo aparecer en Inteligencia');
  const saved=await request(baseUrl,'/api/work-lots',{token:token1,method:'POST',body:{action:'set-code',username:'patinador1',model:'CHR',lotId:first.id,version:first.updatedAt,code:'KK764A'}});assert.equal(saved.status,200,JSON.stringify(saved.data));assert.equal(saved.data.lot.codigoLoteOperacion,'KK764A');
@@ -146,7 +147,12 @@ test('Patinadores abre el lote activo del modelo y no una selección histórica 
  t.after(async()=>{child.kill('SIGTERM');await new Promise(resolve=>{if(child.exitCode!==null)return resolve();child.once('exit',resolve);setTimeout(resolve,1500).unref();});fs.rmSync(temp,{recursive:true,force:true});});
  await waitForHealth(baseUrl,child);
  const login=await request(baseUrl,'/api/login',{method:'POST',body:{username:'patinador1',password:'TestDia123'}});assert.equal(login.status,200);const token=login.data.token;
- const opened=await request(baseUrl,'/api/work-lots?model=CR4%20125&username=patinador1',{token});
+ const beforeLots=fs.readFileSync(path.join(dataDir,'work-lots.json'),'utf8'),beforeSelection=fs.readFileSync(path.join(dataDir,'work-lot-selections.json'),'utf8');
+ const read=await request(baseUrl,'/api/work-lots?model=CR4%20125&username=patinador1',{token});
+ assert.equal(read.status,404,'GET no debe crear un lote nuevo al detectar que la selección anterior quedó obsoleta');
+ assert.equal(fs.readFileSync(path.join(dataDir,'work-lots.json'),'utf8'),beforeLots,'GET no debe modificar lotes históricos');
+ assert.equal(fs.readFileSync(path.join(dataDir,'work-lot-selections.json'),'utf8'),beforeSelection,'GET no debe reemplazar selecciones');
+ const opened=await request(baseUrl,'/api/work-lots',{token,method:'POST',body:{action:'ensure',model:'CR4 125',username:'patinador1'}});
  assert.equal(opened.status,200,JSON.stringify(opened.data));assert.equal(opened.data.lot.codigoLoteOperacion,'CR4-HOY');assert.equal(opened.data.tasks.length,1);assert.equal(opened.data.tasks[0].id,'cr4-today-1');assert.equal(opened.data.tasks[0].entregado,35);
  const rows=JSON.parse(fs.readFileSync(path.join(dataDir,'work-lots.json'),'utf8'));assert.equal(rows.length,2);assert.equal(rows.find(x=>x.id==='cr4-historic-lot').tasks[0].entregado,120);assert.equal(rows.find(x=>x.id===opened.data.lot.id).number,92);
  const selection=JSON.parse(fs.readFileSync(path.join(dataDir,'work-lot-selections.json'),'utf8'));assert.equal(selection['patinador1|CR4 125'].lotId,opened.data.lot.id);

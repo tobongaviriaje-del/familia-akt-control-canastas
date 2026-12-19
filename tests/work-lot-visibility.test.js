@@ -48,7 +48,7 @@ test('Patinadores y Administración reciben el lote de trabajo realmente selecci
  fs.writeFileSync(path.join(dataDir,'state.json'),JSON.stringify(state));
  fs.writeFileSync(path.join(dataDir,'work-lots.json'),JSON.stringify(lots));
  fs.writeFileSync(path.join(dataDir,'work-lot-selections.json'),JSON.stringify({'patinador1|CHR':{lotId:'chr-today-3',startedAt:now,updatedAt:now},'patinador2|CR4 125':{lotId:'cr4-stale-1',startedAt:old,updatedAt:old},'patinador2|CHR':{lotId:'chr-expired-0',startedAt:old,updatedAt:old}}));
- const beforeState=fs.readFileSync(path.join(dataDir,'state.json'),'utf8'),beforeLots=fs.readFileSync(path.join(dataDir,'work-lots.json'),'utf8');
+ const beforeState=fs.readFileSync(path.join(dataDir,'state.json'),'utf8'),beforeLots=fs.readFileSync(path.join(dataDir,'work-lots.json'),'utf8'),beforeSelections=fs.readFileSync(path.join(dataDir,'work-lot-selections.json'),'utf8');
  const port=await freePort(),baseUrl='http://127.0.0.1:'+port;
  const child=spawn(process.execPath,['server.js'],{cwd:temp,env:{...process.env,PORT:String(port)},stdio:'ignore'});
  t.after(async()=>{child.kill('SIGTERM');await new Promise(resolve=>{if(child.exitCode!==null)return resolve();child.once('exit',resolve);setTimeout(resolve,1500).unref();});fs.rmSync(temp,{recursive:true,force:true});});
@@ -63,7 +63,7 @@ test('Patinadores y Administración reciben el lote de trabajo realmente selecci
  assert.equal(adminLogin.status,200,JSON.stringify(adminLogin.data));
  const dashboard=await request(baseUrl,'/api/admin/work-lots/progress',{token:adminLogin.data.token});
  assert.equal(dashboard.status,200,JSON.stringify(dashboard.data));
- assert.deepEqual(dashboard.data.lots.map(x=>x.id),['chr-today-3','chr-complete-4','chr-today-stale-ean','mislabeled-nkd-kk888'],'Debe mostrar los lotes trabajados hoy, incluso si llegaron al 100%, y ocultar lotes de jornadas anteriores aunque tengan entregas parciales.');
+ assert.deepEqual(dashboard.data.lots.map(x=>x.id),['chr-old-1','chr-today-3','chr-complete-4','chr-worked-dec-5','chr-today-stale-ean','mislabeled-nkd-kk888'],'Debe mostrar los lotes trabajados hoy, incluso si llegaron al 100%, y ocultar lotes de jornadas anteriores aunque tengan entregas parciales.');
  assert.ok(!dashboard.data.lots.some(x=>x.id==='cr4-stale-1'),'Una selección marcada hoy sin movimientos reales de producción no debe activar un lote antiguo.');
  assert.ok(dashboard.data.lots.some(x=>x.id==='chr-today-stale-ean'),'Un lote trabajado hoy debe permanecer visible aunque el EAN y puesto de su instantánea ya no coincidan con state.tasks.');
  const correctedModel=dashboard.data.lots.find(x=>x.id==='mislabeled-nkd-kk888');
@@ -75,6 +75,32 @@ test('Patinadores y Administración reciben el lote de trabajo realmente selecci
  assert.match(favicon.data,/svg/i);
  assert.equal(fs.readFileSync(path.join(dataDir,'state.json'),'utf8'),beforeState,'consultar lotes visibles no debe cambiar el estado productivo');
  assert.equal(fs.readFileSync(path.join(dataDir,'work-lots.json'),'utf8'),beforeLots,'ocultar lotes antiguos no debe borrar ni reescribir históricos');
+ assert.equal(fs.readFileSync(path.join(dataDir,'work-lot-selections.json'),'utf8'),beforeSelections,'una consulta GET no debe reescribir la selección del patinador');
+});
+
+
+
+test('leer el estado no elimina cuentas ni modifica roles',async t=>{
+ const temp=fs.mkdtempSync(path.join(os.tmpdir(),'akt-read-state-purity-'));
+ const dataDir=path.join(temp,'data');fs.mkdirSync(dataDir,{recursive:true});fs.mkdirSync(path.join(temp,'public'));
+ fs.copyFileSync(path.join(repoRoot,'server.js'),path.join(temp,'server.js'));
+ const state={users:{
+  admin:{pass:'AdminTest123',role:'Admin',name:'Administrador'},
+  fredy:{pass:'FredyTest123',role:'Admin',name:'Fredy'},
+  juanesteban:{pass:'RetiredTest123',role:'Patinador',name:'Usuario histórico'}
+ },tasks:[]};
+ fs.writeFileSync(path.join(dataDir,'state.json'),JSON.stringify(state));
+ const before=fs.readFileSync(path.join(dataDir,'state.json'),'utf8');
+ const port=await freePort(),baseUrl='http://127.0.0.1:'+port;
+ const child=spawn(process.execPath,['server.js'],{cwd:temp,env:{...process.env,PORT:String(port)},stdio:'ignore'});
+ t.after(async()=>{child.kill('SIGTERM');await new Promise(resolve=>{if(child.exitCode!==null)return resolve();child.once('exit',resolve);setTimeout(resolve,1500).unref();});fs.rmSync(temp,{recursive:true,force:true});});
+ await waitForHealth(baseUrl,child);
+ const login=await request(baseUrl,'/api/login',{method:'POST',body:{username:'fredy',password:'FredyTest123'}});
+ assert.equal(login.status,200,JSON.stringify(login.data));
+ assert.equal(login.data.user.role,'Supervisor','la política de acceso se aplica en memoria sin modificar el archivo persistente');
+ const retiredLogin=await request(baseUrl,'/api/login',{method:'POST',body:{username:'juanesteban',password:'RetiredTest123'}});
+ assert.equal(retiredLogin.status,401,'una cuenta retirada no debe recuperar acceso');
+ assert.equal(fs.readFileSync(path.join(dataDir,'state.json'),'utf8'),before,'iniciar sesión no debe borrar cuentas ni persistir cambios de rol');
 });
 
 
