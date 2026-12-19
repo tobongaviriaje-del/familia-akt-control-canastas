@@ -1282,7 +1282,7 @@ if(p==='/api/admin/data-export'&&req.method==='GET'){
   };
   const state=stripSecrets(rawState),workLots=stripSecrets(readWorkLots()),workLotSelections=stripSecrets(readWorkLotSelections()),history=[];
   let totalBytes=Buffer.byteLength(JSON.stringify(state))+Buffer.byteLength(JSON.stringify(workLots))+Buffer.byteLength(JSON.stringify(workLotSelections));
-  if(totalBytes>40*1024*1024)throw new Error('Los datos principales superan el límite de exportación de 40 MB.');
+  if(totalBytes>512*1024*1024)throw new Error('Los datos principales superan el límite de seguridad de 512 MB. Se requiere una exportación técnica por partes.');
   if(fs.existsSync(HISTORY_DIR)){
    const names=fs.readdirSync(HISTORY_DIR).filter(name=>name.toLowerCase().endsWith('.json')).sort();
    if(names.length>500)throw new Error('El historial contiene más de 500 archivos; se requiere una exportación por partes.');
@@ -1290,17 +1290,18 @@ if(p==='/api/admin/data-export'&&req.method==='GET'){
     const full=path.join(HISTORY_DIR,name),stat=fs.lstatSync(full);
     if(!stat.isFile())continue;
     totalBytes+=stat.size;
-    if(totalBytes>40*1024*1024)throw new Error('La exportación supera el límite de 40 MB. No se generó una copia parcial.');
+    if(totalBytes>512*1024*1024)throw new Error('La exportación supera el límite de seguridad de 512 MB. No se generó una copia parcial.');
     history.push({file:name,data:stripSecrets(JSON.parse(fs.readFileSync(full,'utf8')))});
    }
   }
   const exportedAt=new Date().toISOString();
   const payload={format:'familia-akt-audit-export-v1',exportedAt,readOnly:true,sourceFiles:['state.json','work-lots.json','work-lot-selections.json','history/*.json'],excluded:['sessions.json','credenciales y secretos','fotos de referencias'],data:{state,workLots,workLotSelections,history}};
-  const body=JSON.stringify(payload);
-  if(Buffer.byteLength(body)>45*1024*1024)throw new Error('El archivo final supera el límite seguro de 45 MB. No se generó una copia parcial.');
-  const filename='familia-akt-auditoria-'+exportedAt.slice(0,10)+'.json';
-  res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Content-Disposition':'attachment; filename="'+filename+'"','Content-Length':Buffer.byteLength(body),'Cache-Control':'no-store'});
-  return res.end(body);
+  const body=Buffer.from(JSON.stringify(payload),'utf8');
+  const compressed=zlib.gzipSync(body,{level:zlib.constants.Z_BEST_COMPRESSION});
+  if(compressed.length>45*1024*1024)throw new Error('La copia comprimida supera el límite seguro de 45 MB. No se generó una copia parcial.');
+  const filename='familia-akt-auditoria-'+exportedAt.slice(0,10)+'.json.gz';
+  res.writeHead(200,{'Content-Type':'application/gzip','Content-Disposition':'attachment; filename="'+filename+'"','Content-Length':compressed.length,'Cache-Control':'no-store'});
+  return res.end(compressed);
  }catch(e){
   console.error('No se pudo preparar la exportación de auditoría:',e.message);
   return sendJson(res,503,{ok:false,error:e.message||'No se pudo preparar la copia de auditoría. No se modificó ningún dato.'});
