@@ -169,6 +169,7 @@ async function main() {
     'Leer el estado durante el login no debe borrar usuarios ni cambiar roles automáticamente.');
   const unchangedUsers = JSON.parse(originalStateAfterFixture).users;
   assert.equal(unchangedUsers.fredy.role, 'Admin', 'Una lectura no debe cambiar el rol de Fredy.');
+  assert.equal(unchangedUsers.juanesteban.role, 'Supervisor', 'El registro original de una cuenta restringida debe conservarse.');
   assert.ok(unchangedUsers.juanesteban && unchangedUsers.mesanin, 'Una lectura no debe eliminar cuentas antiguas.');
   const coordinator = await login(base, 'coord', 'Coord-test-2026!');
   const supervisor = await login(base, 'supervisor', 'Super-test-2026!');
@@ -177,6 +178,9 @@ async function main() {
   const adminState = await request(base, '/api/state', { token: admin });
   assert.equal(adminState.status, 200);
   assert.ok(adminState.data.users.admin && adminState.data.users.coord && adminState.data.users.supervisor);
+  assert.equal(adminState.data.users.fredy.role, 'Supervisor', 'El rol restringido se debe aplicar en runtime.');
+  assert.equal(adminState.data.users.juanesteban, undefined, 'Las cuentas restringidas no deben aparecer en el estado operativo.');
+  assert.equal(adminState.data.users.mesanin, undefined, 'Las cuentas restringidas no deben aparecer en el estado operativo.');
   assert.equal(adminState.data.users.admin.pass, undefined, 'Nunca debe devolver contraseñas');
   assert.equal(adminState.data.tasks.length, 1, 'Admin conserva el estado completo de producción');
   assert.deepEqual(adminState.data.adminConfig, { maintenanceMode: true }, 'Admin conserva configuración administrativa');
@@ -257,6 +261,11 @@ async function main() {
   });
 
   assert.equal(allowedCoordinatorWrite.status, 200, 'Coordinación puede guardar avance operativo');
+  const persistedUsersAfterWrite = JSON.parse(fs.readFileSync(path.join(tempDir, 'state.json'), 'utf8')).users;
+  assert.ok(persistedUsersAfterWrite.juanesteban && persistedUsersAfterWrite.mesanin,
+    'Las escrituras operativas deben conservar las cuentas restringidas en el archivo.');
+  assert.equal(persistedUsersAfterWrite.fredy.role, 'Admin',
+    'La restricción de rol se aplica en runtime sin reescribir el registro original.');
 
   // Coordinación puede ajustar objetivos y capacidad desde sus controles de producción,
   // siempre que el lote no quede por debajo de lo ya entregado y los cálculos sean consistentes.
