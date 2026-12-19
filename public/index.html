@@ -343,6 +343,8 @@ function guardarCodigoOperacionCompartido(){
 }
 let selectedTrackingOperation='';
 let selectedSupervisorSkater='';
+let supervisorLotSortAscending=true;
+function cambiarOrdenLotesSupervisor(){supervisorLotSortAscending=!supervisorLotSortAscending;renderProgresoPatinadores();}
 let supervisorLotFilterOpen=false,supervisorLotFilterId='';
 let skaterWorkLotProgress=null,skaterWorkLotProgressRole='',skaterWorkLotProgressLoading=false,skaterWorkLotProgressRefreshQueued=false,skaterWorkLotProgressError='',skaterWorkLotProgressLoadedAt=0;
 async function cargarDatosProgresoPatinadores(forzar=false){
@@ -444,12 +446,17 @@ function renderProgresoPatinadores(){
 if(current.role==='Supervisor'&&skaterWorkLotProgressRole==='Supervisor'){
  const escSupervisor=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
  const fmtSupervisor=v=>Number(v||0).toLocaleString('es-CO',{maximumFractionDigits:1});
- const supervisorCards=skaterWorkLotProgress.map(lot=>{
+ const orderedSupervisorLots=[...skaterWorkLotProgress].sort((a,b)=>{
+  const difference=(Number(a.percentage)||0)-(Number(b.percentage)||0);
+  return (supervisorLotSortAscending?difference:-difference)||String(a.model||'').localeCompare(String(b.model||''),'es')||Number(a.number||0)-Number(b.number||0);
+ });
+ const supervisorCards=orderedSupervisorLots.map(lot=>{
   const lotPct=Math.max(0,Math.min(100,Number(lot.percentage)||0));
   const rows=(Array.isArray(lot.patinadores)?lot.patinadores:[]).map(person=>'<div class="akt-role-row"><span>'+escSupervisor(person.name)+'</span><span class="akt-role-pct">'+fmtSupervisor(person.percentage)+'%</span></div>').join('');
   return '<section class="akt-active-lot"><h3>'+escSupervisor(lot.model)+' · '+escSupervisor(lot.codigoLoteOperacion||('Lote '+lot.number))+'</h3><div class="akt-role-row"><span>Avance del lote</span><span class="akt-role-pct">'+fmtSupervisor(lotPct)+'%</span></div><div style="height:9px;background:#e5e7eb;border-radius:8px;overflow:hidden;margin:5px 0 12px"><div style="height:9px;width:'+lotPct+'%;background:#16a34a"></div></div><b>Entrega por patinador</b>'+(rows||'<p class="muted">Sin porcentajes individuales disponibles.</p>')+'</section>';
  }).join('');
- box.innerHTML='<h4>📦 Lotes en trabajo</h4>'+(supervisorCards||'<p class="notice">No hay lotes trabajados en la jornada actual.</p>');
+ const sortLabel=supervisorLotSortAscending?'Menor → mayor':'Mayor → menor';
+ box.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><h4>📦 Lotes en trabajo</h4><button type="button" class="secondary" onclick="cambiarOrdenLotesSupervisor()">Ordenar: '+sortLabel+'</button></div>'+(supervisorCards||'<p class="notice">No hay lotes trabajados en la jornada actual.</p>');
  return;
 }
 const lotTasks=tareasLotesParaProgreso(skaterWorkLotProgress);
@@ -1142,9 +1149,14 @@ function actualizarEtiquetaEstandar(){
  if(msg){const n=getTasks().filter(x=>x.standardNKD&&modeloDeTareaEstandar(x)===modelo).length;msg.className='muted';msg.textContent=n?'Este modelo ya tiene '+n+' referencias guardadas. Puedes cargar un Excel para actualizar solo '+modelo+'.':'Aún no hay estándar guardado para '+modelo+'.';}
 }
 async function loadPatinadorWorkLot(modelo){
- const url='/api/work-lots?model='+encodeURIComponent(modelo)+'&username='+encodeURIComponent(current?.username||'');
- const r=await fetch(url,{cache:'no-store'}),data=await r.json().catch(()=>({}));
- if(!r.ok)throw new Error(data.error||'No se pudo cargar el lote de trabajo.');
+ const username=current?.username||'',url='/api/work-lots?model='+encodeURIComponent(modelo)+'&username='+encodeURIComponent(username);
+ let r=await fetch(url,{cache:'no-store'}),data=await r.json().catch(()=>({}));
+ if(r.status===404){
+  // Crear o reconciliar el lote mediante POST explícito; GET permanece de solo lectura.
+  r=await fetch('/api/work-lots',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'ensure',model:modelo,username})});
+  data=await r.json().catch(()=>({}));
+ }
+ if(!r.ok||!data.ok)throw new Error(data.error||'No se pudo cargar el lote de trabajo.');
  patinadorWorkLot={...data.lot,lots:data.lots||[]};cloudTasks=Array.isArray(data.tasks)?data.tasks:[];
  localStorage.setItem('cc_tasks',JSON.stringify(cloudTasks));renderPatinadorChecklist();
 }
