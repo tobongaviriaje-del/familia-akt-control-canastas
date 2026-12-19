@@ -285,7 +285,7 @@ function validateWorkLot(saved,incoming,user,username){
   }
   if(newDelivered<oldDelivered){
    const correction=newCorrections[newCorrections.length-1],delta=oldDelivered-newDelivered;
-   if(capacityChanged||stableWorkString(newEvents)!==stableWorkString(oldEvents)||stableWorkString(newConf)!==stableWorkString(oldConf)||newCorrections.length!==oldCorrections.length+1||!oldCorrections.every((e,i)=>stableWorkString(e)===stableWorkString(newCorrections[i])))throw new Error('La corrección no coincide con el historial.');
+   if(capacityChanged||workLotNumber(candidate.canastasEntregadas)!==workLotNumber(old.canastasEntregadas)||stableWorkString(newEvents)!==stableWorkString(oldEvents)||stableWorkString(newConf)!==stableWorkString(oldConf)||newCorrections.length!==oldCorrections.length+1||!oldCorrections.every((e,i)=>stableWorkString(e)===stableWorkString(newCorrections[i])))throw new Error('La corrección no coincide con el historial.');
    const who=workLotNorm(correction&&correction.usuario),identities=[user.name,username].map(workLotNorm);
    if(workLotNumber(correction&&correction.unidades)!==delta||workLotNumber(correction&&correction.entregadoAntes)!==oldDelivered||workLotNumber(correction&&correction.entregadoDespues)!==newDelivered||!String(correction&&correction.motivo||'').trim()||!identities.includes(who))throw new Error('Los datos de la corrección no son válidos.');
    const expected=newDelivered>=target&&target>0?'Entregada':newDelivered>0?'Parcial':'Pendiente';
