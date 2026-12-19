@@ -250,6 +250,55 @@ function workLotResponse(row,user,username,rows){
  const lotCode=String(row.codigoLoteOperacion||'').trim().toUpperCase()||(legacyCodes.length===1?legacyCodes[0]:'');
  return {ok:true,lot:{id:row.id,model:row.model,number:row.number,codigoLoteOperacion:lotCode,createdAt:row.createdAt,updatedAt:row.updatedAt,sourceBatchId:row.sourceBatchId||null},lots:workLotVisibleRows(row,rows),tasks:(row.tasks||[]).filter(t=>workLotUserCanTask(user,username,t))};
 }
+function validateStateTaskDeliveryChanges(saved,incoming,user,username){
+ if(!Array.isArray(saved)||!Array.isArray(incoming))throw new Error('La lista de tareas no es válida.');
+ const actorNames=new Set([user&&user.name,user&&user.nombre,username].map(workLotNorm).filter(Boolean));
+ if(user&&user.role==='Admin')actorNames.add(workLotNorm('Administrador'));
+ const belongsToActor=event=>{const who=workLotNorm(event&&(event.patinador||event.username||event.usuario||event.nombrePatinador||event.nombre));return !!who&&actorNames.has(who);};
+ for(const old of saved){
+  if(!old||typeof old!=='object')continue;
+  const candidate=incoming.find(task=>task&&String(task.id)===String(old.id));
+  if(!candidate)continue;
+  const changed=WORK_LOT_DELIVERY_FIELDS.some(key=>stableWorkString(old[key]??null)!==stableWorkString(candidate[key]??null));
+  const oldTarget=workLotTarget(old),newTarget=workLotTarget(candidate);
+  const targetChanged=stableWorkString(oldTarget)!==stableWorkString(newTarget);
+  const capacityChanged=WORK_LOT_CAPACITY_FIELDS.some(key=>stableWorkString(old[key]??null)!==stableWorkString(candidate[key]??null));
+  const oldDelivered=workLotNumber(old.entregado),newDelivered=workLotNumber(candidate.entregado);
+  if((targetChanged||capacityChanged)&&newDelivered>newTarget)throw new Error('El objetivo del lote no puede quedar por debajo de las unidades ya entregadas.');
+  if(!changed)continue;
+  if(targetChanged||capacityChanged)throw new Error('Guarda los cambios de lote o capacidad por separado de las entregas y canastas.');
+  if(!Number.isInteger(newDelivered)||newDelivered<0)throw new Error('Las unidades entregadas deben ser un entero igual o mayor que cero.');
+  const oldEvents=Array.isArray(old.entregas)?old.entregas:[],newEvents=Array.isArray(candidate.entregas)?candidate.entregas:[];
+  const oldConfirmations=Array.isArray(old.confirmacionesCanastas)?old.confirmacionesCanastas:[],newConfirmations=Array.isArray(candidate.confirmacionesCanastas)?candidate.confirmacionesCanastas:[];
+  const oldCorrections=Array.isArray(old.correcciones)?old.correcciones:[],newCorrections=Array.isArray(candidate.correcciones)?candidate.correcciones:[];
+  const oldBaskets=workLotNumber(old.canastasEntregadas),newBaskets=workLotNumber(candidate.canastasEntregadas);
+  const expected=newDelivered>=newTarget&&newTarget>0?'Entregada':newDelivered>0?'Parcial':'Pendiente';
+  if(candidate.estado!==expected)throw new Error('El estado de la tarea no coincide con las unidades entregadas.');
+  if(newDelivered>oldDelivered){
+   const delta=newDelivered-oldDelivered,movement=newEvents[newEvents.length-1],physical=workLotNumber(movement&&movement.canastasFisicas);
+   if(newDelivered>newTarget)throw new Error('La entrega no puede superar el objetivo vigente del lote.');
+   if(newEvents.length!==oldEvents.length+1||!oldEvents.every((event,index)=>stableWorkString(event)===stableWorkString(newEvents[index])))throw new Error('Cada entrega nueva debe agregar un único movimiento al historial.');
+   if(workLotNumber(movement&&movement.cantidad)!==delta||!belongsToActor(movement))throw new Error('El movimiento debe coincidir con las unidades nuevas y el usuario autenticado.');
+   if(stableWorkString(candidate.entrega||null)!==stableWorkString(movement))throw new Error('El último movimiento de entrega no coincide con el registro.');
+   if(newCorrections.length!==oldCorrections.length||!oldCorrections.every((event,index)=>stableWorkString(event)===stableWorkString(newCorrections[index])))throw new Error('No se permiten correcciones junto con una entrega nueva.');
+   if(physical>0){
+    const confirmation=newConfirmations[newConfirmations.length-1];
+    if(!Number.isInteger(physical)||newConfirmations.length!==oldConfirmations.length+1||!oldConfirmations.every((event,index)=>stableWorkString(event)===stableWorkString(newConfirmations[index]))||!belongsToActor(confirmation)||workLotNumber(confirmation&&confirmation.cantidad)!==physical||workLotNumber(confirmation&&confirmation.unidades)!==delta||newBaskets!==oldBaskets+physical)throw new Error('La confirmación de canastas físicas no coincide con la entrega.');
+   }else if(newConfirmations.length!==oldConfirmations.length||!oldConfirmations.every((event,index)=>stableWorkString(event)===stableWorkString(newConfirmations[index]))||newBaskets!==oldBaskets)throw new Error('No se permiten cambios de canastas sin una confirmación física.');
+  }else if(newDelivered<oldDelivered){
+   const correction=newCorrections[newCorrections.length-1],delta=oldDelivered-newDelivered;
+   if(newEvents.length!==oldEvents.length||!oldEvents.every((event,index)=>stableWorkString(event)===stableWorkString(newEvents[index]))||stableWorkString(candidate.entrega||null)!==stableWorkString(old.entrega||null)||newConfirmations.length!==oldConfirmations.length||!oldConfirmations.every((event,index)=>stableWorkString(event)===stableWorkString(newConfirmations[index]))||newBaskets!==oldBaskets)throw new Error('Una corrección no puede alterar entregas ni canastas físicas.');
+   if(newCorrections.length!==oldCorrections.length+1||!oldCorrections.every((event,index)=>stableWorkString(event)===stableWorkString(newCorrections[index]))||workLotNumber(correction&&correction.unidades)!==delta||workLotNumber(correction&&correction.entregadoAntes)!==oldDelivered||workLotNumber(correction&&correction.entregadoDespues)!==newDelivered||!String(correction&&correction.motivo||'').trim()||!belongsToActor({usuario:correction&&correction.usuario}))throw new Error('La corrección debe quedar justificada y atribuida al usuario autenticado.');
+  }else{
+   if(newEvents.length!==oldEvents.length||!oldEvents.every((event,index)=>stableWorkString(event)===stableWorkString(newEvents[index]))||newCorrections.length!==oldCorrections.length||!oldCorrections.every((event,index)=>stableWorkString(event)===stableWorkString(newCorrections[index]))||stableWorkString(candidate.entrega||null)!==stableWorkString(old.entrega||null))throw new Error('No se permiten cambios en el historial sin un movimiento de producción.');
+   const added=newConfirmations.length===oldConfirmations.length+1&&oldConfirmations.every((event,index)=>stableWorkString(event)===stableWorkString(newConfirmations[index]));
+   if(added){
+    const confirmation=newConfirmations[newConfirmations.length-1],count=workLotNumber(confirmation&&confirmation.cantidad);
+    if(confirmation.soloConteo!==true||!Number.isInteger(count)||count<1||workLotNumber(confirmation.unidades)!==0||!belongsToActor(confirmation)||newBaskets!==oldBaskets+count)throw new Error('El conteo manual de canastas debe quedar confirmado y atribuido al usuario autenticado.');
+   }else if(newConfirmations.length!==oldConfirmations.length||!oldConfirmations.every((event,index)=>stableWorkString(event)===stableWorkString(newConfirmations[index]))||newBaskets!==oldBaskets)throw new Error('No se permiten cambios de canastas sin un conteo confirmado.');
+  }
+ }
+}
 function validateWorkLot(saved,incoming,user,username){
  if(!Array.isArray(incoming))throw new Error('La lista de referencias no es válida.');
  const byId=new Map();
@@ -1429,6 +1478,7 @@ if(!authorized(req)||!session||!actor)return sendJson(res,401,{ok:false,error:'S
 let body='';req.on('data',c=>body+=c);req.on('end',()=>{try{
 const incoming=JSON.parse(body||'{}'),current=readState(),isAdmin=actor.role==='Admin';
 if(!['Admin','Coordinador'].includes(actor.role))return sendJson(res,403,{ok:false,error:'Este perfil no tiene permiso para modificar el estado general de producción.'});
+validateStateTaskDeliveryChanges(current.tasks,incoming.tasks,actor,session.username);
 if(actor.role==='Coordinador'){
  if(!Array.isArray(incoming.tasks)||incoming.tasks.length!==current.tasks.length)return sendJson(res,403,{ok:false,error:'Coordinación solo puede operar sobre las tareas de producción existentes; no puede crear ni eliminar referencias.'});
  if(Object.prototype.hasOwnProperty.call(incoming,'freeDeliveries')&&stableWorkString(incoming.freeDeliveries)!==stableWorkString(current.freeDeliveries||[]))return sendJson(res,403,{ok:false,error:'El registro de entregas sin estándar está reservado al Administrador. No se guardó ningún cambio.'});
