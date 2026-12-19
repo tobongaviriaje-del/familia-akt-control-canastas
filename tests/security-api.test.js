@@ -206,10 +206,36 @@ test('protege credenciales, cambios administrativos y cierre de jornada', async 
         supervisor: { role: 'Supervisor', name: 'Supervisor actualizado' },
         patinador: { role: 'Patinador', name: 'Patinador actualizado', puestos: ['PRE 1'] }
       },
-      tasks: [{ id: 'T-1', cantidad: 10, entregado: 3, estado: 'Parcial', puesto: 'PRE 1' }]
+      tasks: [{ id: 'T-1', cantidad: 10, entregado: 3, estado: 'Parcial', puesto: 'PRE 1', entregas: [{ patinador: 'Admin de prueba', cantidad: 1, fechaHora: '18/12/2026 10:00' }], entrega: { patinador: 'Admin de prueba', cantidad: 1, fechaHora: '18/12/2026 10:00' }, canastasEntregadas: 0, confirmacionesCanastas: [], correcciones: [] }]
     }
   });
   assert.equal(adminWrite.status, 200);
+  const overDeliveryMovement = { patinador: 'Admin de prueba', cantidad: 8, fechaHora: '18/12/2026 10:01' };
+  const rejectedOverDelivery = await request(baseUrl, '/api/state', {
+    token: adminToken, method: 'PUT',
+    body: { ...adminWrite.data, tasks: [{ ...adminWrite.data.tasks[0], entregado: 11, estado: 'Entregada', entregas: [...adminWrite.data.tasks[0].entregas, overDeliveryMovement], entrega: overDeliveryMovement }] }
+  });
+  assert.equal(rejectedOverDelivery.status, 400, 'Admin no debe poder registrar una entrega superior al objetivo');
+  const afterRejectedOverDelivery = await request(baseUrl, '/api/state', { token: adminToken });
+  assert.equal(afterRejectedOverDelivery.data.tasks[0].entregado, 3, 'el intento de sobreentrega no debe modificar el saldo guardado');
+  const rejectedHistoricalDeletion = await request(baseUrl, '/api/state', {
+    token: adminToken, method: 'PUT',
+    body: { ...afterRejectedOverDelivery.data, tasks: [] }
+  });
+  assert.equal(rejectedHistoricalDeletion.status, 400, 'Admin no debe poder eliminar una referencia que conserva producción histórica');
+  const afterRejectedDeletion = await request(baseUrl, '/api/state', { token: adminToken });
+  assert.equal(afterRejectedDeletion.data.tasks[0].id, 'T-1', 'la referencia histórica debe permanecer guardada');
+  assert.equal(afterRejectedDeletion.data.tasks[0].entregado, 3, 'la eliminación rechazada no debe alterar el saldo guardado');
+  const rejectedUnjustifiedCorrection = await request(baseUrl, '/api/state', {
+    token: adminToken, method: 'PUT',
+    body: { ...afterRejectedDeletion.data, tasks: [{ ...afterRejectedDeletion.data.tasks[0], entregado: 2, estado: 'Parcial', correcciones: [{ unidades: 1, entregadoAntes: 3, entregadoDespues: 2, motivo: '', usuario: 'intruso' }] }] }
+  });
+  assert.equal(rejectedUnjustifiedCorrection.status, 400, 'Admin no debe guardar correcciones sin motivo y atribución válida');
+  const rejectedUnconfirmedBasketCount = await request(baseUrl, '/api/state', {
+    token: adminToken, method: 'PUT',
+    body: { ...afterRejectedDeletion.data, tasks: [{ ...afterRejectedDeletion.data.tasks[0], canastasEntregadas: 1, confirmacionesCanastas: [{ soloConteo: true, cantidad: 1, unidades: 0, usuario: 'intruso' }] }] }
+  });
+  assert.equal(rejectedUnconfirmedBasketCount.status, 400, 'Admin no debe guardar conteos manuales de canastas sin confirmación atribuida');
   const persisted = JSON.parse(fs.readFileSync(path.join(dataDir, 'state.json'), 'utf8'));
   assert.equal(persisted.users.admin.pass, 'AdminTest123', 'la clave Admin omitida debe conservarse');
   assert.equal(persisted.users.supervisor.pass, 'SupervisorTest123', 'la clave Supervisor omitida debe conservarse');
