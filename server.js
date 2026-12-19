@@ -71,6 +71,13 @@ async function sendAssistantResponse(res,payload,question){
 
 function authorized(req){const h=String(req.headers.authorization||'');const token=h.startsWith('Bearer ')?h.slice(7):'';const session=sessions.get(token);if(!session)return false;if(session.expires<Date.now()){sessions.delete(token);return false;}session.expires=Date.now()+SESSION_TTL;return true;}
 
+// Las cuentas retiradas se conservan en el archivo, pero no pueden iniciar sesión.
+const disabledUsernames=new Set(['juanesteban','jorge','hamilton','mesanin']);
+function applyRuntimeAccessPolicy(state){
+ if(state.users&&state.users.fredy&&state.users.fredy.role==='Admin')state.users.fredy={...state.users.fredy,role:'Supervisor'};
+ return state;
+}
+
 // Las cuentas se crean explícitamente. Nunca se restaura una contraseña
 // administrativa conocida ni se recrean usuarios borrados al leer el estado.
 function ensureState(){
@@ -90,7 +97,7 @@ if(!s.users||typeof s.users!=='object'||Array.isArray(s.users))s.users={};
 if(!Array.isArray(s.tasks))s.tasks=[];
 if(!Array.isArray(s.lpnCatalog))s.lpnCatalog=[];
 if(!Array.isArray(s.freeDeliveries))s.freeDeliveries=[];
-return s;
+return applyRuntimeAccessPolicy(s);
 }catch(e){console.error('No se pudo leer el estado persistente; se bloquea la operación para proteger los datos:',e.message);throw new Error('No se pudo leer el estado persistente. No se aplicaron cambios.');}
 }
 function readStateSnapshot(){
@@ -99,11 +106,20 @@ function readStateSnapshot(){
   const s=JSON.parse(fs.readFileSync(STATE_FILE,'utf8'));
   if(!s.users||typeof s.users!=='object'||Array.isArray(s.users))s.users={};
   if(!Array.isArray(s.tasks))s.tasks=[];
-  return s;
+  return applyRuntimeAccessPolicy(s);
  }catch(e){console.error('No se pudo leer el estado en modo consulta:',e.message);throw new Error('No se pudo consultar el estado persistente.');}
 }
 
-function writeState(s){ensureState();const tmp=STATE_FILE+'.tmp';fs.writeFileSync(tmp,JSON.stringify(s,null,2));fs.renameSync(tmp,STATE_FILE);}
+function writeState(s){
+ ensureState();
+ let persisted={};
+ try{persisted=JSON.parse(fs.readFileSync(STATE_FILE,'utf8'));}catch{}
+ const output={...s,users:{...(s.users||{})}};
+ if(persisted.users&&persisted.users.fredy&&persisted.users.fredy.role==='Admin'&&output.users.fredy&&output.users.fredy.role==='Supervisor'){
+  output.users.fredy={...output.users.fredy,role:'Admin'};
+ }
+ const tmp=STATE_FILE+'.tmp';fs.writeFileSync(tmp,JSON.stringify(output,null,2));fs.renameSync(tmp,STATE_FILE);
+}
 function archiveTasks(tasks,meta={}){fs.mkdirSync(HISTORY_DIR,{recursive:true});const stamp=new Date().toISOString().replace(/[:.]/g,'-');const file=path.join(HISTORY_DIR,'jornada-'+stamp+'.json');fs.writeFileSync(file,JSON.stringify({app:'Familia AKT Control de Canastas',fechaCierre:new Date().toISOString(),meta,tasks},null,2));return {file:path.basename(file),count:tasks.length};}
 const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml; charset=utf-8','.png':'image/png','.jpg':'image/jpeg'};
 
@@ -363,10 +379,11 @@ if(p==='/health'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'applica
 if(p==='/api/login'&&req.method==='POST'){
 let body='';req.on('data',chunk=>{body+=chunk;if(body.length>10000)req.destroy();});req.on('end',()=>{try{
  const incoming=JSON.parse(body||'{}'),username=String(incoming.username||'').trim().toLowerCase(),password=String(incoming.password||''),state=readState();
+ if(disabledUsernames.has(username))return sendJson(res,401,{ok:false,error:'Usuario o contraseña incorrectos'});
  if(username==='patinadores'){
   const creds=state.patinadoresAuth||{},turnoLogin=creds.passDia===password?'Día':(creds.passNoche===password?'Noche':null);
   if(!turnoLogin)return sendJson(res,401,{ok:false,error:'Usuario o contraseña incorrectos'});
-  const profiles=Object.entries(state.users||{}).filter(([,u])=>u&&u.role==='Patinador').map(([key,u])=>({username:key,name:u.name||key,role:'Patinador',areas:u.areas||[],puestos:u.puestos||[],turno:u.turno||'Todos'}));
+  const profiles=Object.entries(state.users||{}).filter(([key,u])=>u&&u.role==='Patinador'&&!disabledUsernames.has(key)).map(([key,u])=>({username:key,name:u.name||key,role:'Patinador',areas:u.areas||[],puestos:u.puestos||[],turno:u.turno||'Todos'}));
   if(!profiles.length)return sendJson(res,409,{ok:false,error:'No hay patinadores registrados.'});
   const token=require('crypto').randomBytes(32).toString('hex');sessions.set(token,{username:'patinadores',expires:Date.now()+SESSION_TTL});persistSessions();
   return sendJson(res,200,{ok:true,token,sharedPatinadores:true,patinadores:profiles,user:{username:'patinadores',name:'Patinadores',role:'Patinador',turno:turnoLogin}});
@@ -578,7 +595,7 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
    const actorKey=workLotNorm(selectionKey.slice(0,split));
    if(!actorKey)continue;
    const username=Object.keys(users).find(key=>workLotNorm(key)===actorKey),patinador=username&&users[username];
-   if(!patinador||patinador.role!=='Patinador')continue;
+   if(!patinador||patinador.role!=='Patinador'||disabledUsernames.has(username))continue;
    const row=savedLots.find(candidate=>candidate&&String(candidate.id)===String(selection.lotId));
    if(!row||!Array.isArray(row.tasks)||!row.tasks.length)continue;
    const selectedModel=workLotModel(selectionKey.slice(split+1));
@@ -637,7 +654,7 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
    // updatedAt o un acumulado histórico no demuestran producción de hoy.
    const workedToday=workLotHasPositiveProductionOnDate(currentTasks,today)||workedDec4Or5;
    if(!workedToday)continue;
-   const patinadores=new Set(Object.entries(users).filter(([username,user])=>user&&user.role==='Patinador'&&currentTasks.some(task=>workLotUserCanTask(user,username,task))).map(([username,user])=>String(user.name||user.nombre||username)));
+   const patinadores=new Set(Object.entries(users).filter(([username,user])=>user&&user.role==='Patinador'&&!disabledUsernames.has(username)&&currentTasks.some(task=>workLotUserCanTask(user,username,task))).map(([username,user])=>String(user.name||user.nombre||username)));
    activeByLot.set(String(row.id),{row,model,patinadores,startedAt:row.updatedAt||row.createdAt||null,currentTasks});
   }
   // Diagnóstico operativo de solo lectura: permite identificar por qué el tablero queda vacío sin exponer nombres ni modificar datos.
@@ -657,7 +674,7 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
     const sourceTasks=source&&Array.isArray(source.currentTasks)?source.currentTasks:[];
     const totalUnits=sourceTasks.reduce((sum,task)=>sum+Math.max(0,workLotTarget(task)),0);
     const deliveredUnits=sourceTasks.reduce((sum,task)=>sum+Math.min(Math.max(0,workLotTarget(task)),Math.max(0,workLotNumber(task&&task.entregado))),0);
-    const patinadores=Object.entries(users).filter(([,user])=>user&&user.role==='Patinador').map(([username,user])=>{
+    const patinadores=Object.entries(users).filter(([username,user])=>user&&user.role==='Patinador'&&!disabledUsernames.has(username)).map(([username,user])=>{
      const assigned=sourceTasks.filter(task=>workLotUserCanTask(user,username,task));
      if(!assigned.length)return null;
      let assignedUnits=0,ownDelivered=0;
