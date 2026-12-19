@@ -42,7 +42,7 @@ async function request(baseUrl, route, { token, method = 'GET', body } = {}) {
   const text = await response.text();
   let data;
   try { data = JSON.parse(text); } catch { data = text; }
-  return { status: response.status, data };
+  return { status: response.status, data, headers: Object.fromEntries(response.headers.entries()) };
 }
 
 test('protege credenciales, cambios administrativos y cierre de jornada', async t => {
@@ -120,6 +120,8 @@ test('protege credenciales, cambios administrativos y cierre de jornada', async 
   const stateBeforeExport = fs.readFileSync(path.join(dataDir, 'state.json'), 'utf8');
   const exportAdmin = await request(baseUrl, '/api/admin/data-export', { token: adminToken });
   assert.equal(exportAdmin.status, 200, 'Admin puede descargar la copia de auditoría');
+  assert.equal(exportAdmin.headers?.['content-type'], 'application/gzip');
+  assert.match(exportAdmin.headers?.['content-disposition'] || '', /\.json\.gz/);
   assert.equal(exportAdmin.data.format, 'familia-akt-audit-export-v1');
   assert.equal(exportAdmin.data.readOnly, true);
   assert.equal(exportAdmin.data.data.workLots[0].id, 'LOT-1');
