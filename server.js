@@ -177,14 +177,7 @@ function workLotBogotaDateOffset(dateString,offset){
  return get('year')+'-'+get('month')+'-'+get('day');
 }
 function workLotIsCompleted(row){const tasks=Array.isArray(row&&row.tasks)?row.tasks:[];return tasks.length>0&&tasks.every(task=>workLotTarget(task)>0&&workLotNumber(task.entregado)>=workLotTarget(task));}
-function workLotHasDeliveryActivity(tasks){
- return (Array.isArray(tasks)?tasks:[]).some(task=>{
-  if(!task||typeof task!=='object')return false;
-  if(workLotNumber(task.entregado)>0||workLotNumber(task.canastasEntregadas)>0)return true;
-  const movements=[...(Array.isArray(task.entregas)?task.entregas:[]),...(task.entrega&&typeof task.entrega==='object'?[task.entrega]:[]),...(Array.isArray(task.confirmacionesCanastas)?task.confirmacionesCanastas:[])];
-  return movements.some(event=>event&&typeof event==='object'&&Math.max(0,workLotNumber(event.cantidad??event.unidades??event.canastas))>0);
- });
-}
+
 function workLotRecentlyCompleted(row,now=new Date()){
  if(!workLotIsCompleted(row))return false;
  // updatedAt cambia con cualquier edición y no demuestra cuándo se completó un lote legado.
@@ -608,8 +601,6 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
    if(!model||!currentTasks.length)continue;
    const pending=currentTasks.reduce((sum,task)=>sum+Math.max(0,workLotTarget(task)-workLotNumber(task&&task.entregado)),0);
    const completed=pending<=0;
-   const hasDeliveryActivity=workLotHasDeliveryActivity(currentTasks);
-   const rowUpdatedToday=workLotBogotaDate(row.updatedAt||'')===today;
    // Un lote completo solo permanece visible el día en que tuvo producción
    // real o fue actualizado al registrar esa entrega. Una selección sin movimiento
    // nuevo no puede volver a mostrar un lote que se completó en una jornada anterior.
