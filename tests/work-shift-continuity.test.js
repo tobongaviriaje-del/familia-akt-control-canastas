@@ -32,6 +32,7 @@ test('cerrar turno y jornada conserva el mismo lote y todo su avance; cierre rep
  assert.deepEqual(after.tasks,before.tasks,'Cerrar turno debe preservar tareas, IDs, cantidades, entregas, canastas y correcciones exactamente.');
  assert.equal(after.tasks[0].entregado,35);assert.equal(after.tasks[0].cantidad,100);assert.equal(after.tasks[0].id,'lot-ref-1');assert.equal(after.tasks[1].entregado,50);
  assert.equal(after.turnosCerrados.length,1);assert.ok(after.ultimoCierreTurno.archivo);
+ const historyDir=path.join(dataDir,'history');let historyFiles=fs.readdirSync(historyDir).filter(name=>name.endsWith('.json'));assert.equal(historyFiles.length,1,'El primer cierre debe crear una copia histórica independiente.');const firstSnapshot=JSON.parse(fs.readFileSync(path.join(historyDir,historyFiles[0]),'utf8'));assert.deepEqual(firstSnapshot.tasks,before.tasks,'El archivo histórico debe conservar exactamente las tareas y movimientos originales.');assert.ok(firstSnapshot.archiveId,'Cada archivo debe tener un identificador único de archivo.');
  const progressAfterNight=await request(baseUrl,'/api/admin/work-lots/progress',{token});
  assert.equal(progressAfterNight.status,200,JSON.stringify(progressAfterNight.data));
  assert.equal(progressAfterNight.data.lots.length,1,'el lote parcial con producción del 4 de diciembre debe seguir visible hasta completar, aunque no tenga movimientos hoy.');
@@ -48,6 +49,7 @@ test('cerrar turno y jornada conserva el mismo lote y todo su avance; cierre rep
  const finalState=JSON.parse(fs.readFileSync(statePath,'utf8'));
  assert.equal(finalState.tasks[0].id,'lot-ref-1');assert.equal(finalState.tasks[0].entregado,40);assert.equal(finalState.tasks[0].cantidad,100);
  assert.equal(finalState.tasks[0].entregas.length,2);assert.equal(finalState.tasks[0].canastasEntregadas,2);assert.equal(finalState.tasks[1].entregado,50);assert.equal(finalState.tasks[2].entregado,25,'el lote completado conserva su registro sin volver a producción activa.');
+ historyFiles=fs.readdirSync(historyDir).filter(name=>name.endsWith('.json'));assert.equal(historyFiles.length,2,'Cada cierre con movimientos nuevos debe conservar su propia versión histórica.');assert.equal(new Set(historyFiles).size,2,'Los cierres nunca deben sobrescribir archivos anteriores.');const snapshots=historyFiles.map(name=>JSON.parse(fs.readFileSync(path.join(historyDir,name),'utf8')));assert.equal(new Set(snapshots.map(snapshot=>snapshot.archiveId)).size,2,'Cada versión debe tener un identificador de archivo distinto.');assert.ok(snapshots.some(snapshot=>snapshot.tasks[0].entregado===35),'Debe conservarse la versión del primer cierre.');assert.ok(snapshots.some(snapshot=>snapshot.tasks[0].entregado===40),'Debe conservarse la versión posterior con el nuevo movimiento.');
  const repeatedDay=await request(baseUrl,'/api/jornada/cerrar',{token,method:'POST',body:{confirmacion:'CERRAR JORNADA',usuario:'Administrador'}});
  assert.equal(repeatedDay.status,409,'El cierre de jornada tampoco debe archivar repetidamente sin cambios.');
 });
