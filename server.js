@@ -422,7 +422,7 @@ if(p==='/api/admin/change-password'&&req.method==='POST'){
  return;
 }
 if(p==='/api/admin/patinadores-credentials'&&req.method==='POST'){
- const token=String(req.headers.authorization||'').slice(7),session=sessions.get(token),state=readState();
+ const token=String(req.headers.authorization||'').slice(7),session=sessions.get(token),state=readStateSnapshot();
  if(!authorized(req)||!session||session.username!=='admin'||!state.users.admin||state.users.admin.role!=='Admin')return sendJson(res,403,{ok:false,error:'Solo el administrador puede configurar estas claves.'});
  let body='';req.on('data',c=>{body+=c;if(body.length>10000)req.destroy();});req.on('end',()=>{try{
   const incoming=JSON.parse(body||'{}'),passDia=String(incoming.passDia||''),passNoche=String(incoming.passNoche||'');
@@ -716,7 +716,7 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
 if(p==='/api/work-lots/overview'&&req.method==='GET'){
  const token=String(req.headers.authorization||'').startsWith('Bearer ')?String(req.headers.authorization).slice(7):'',session=sessions.get(token);
  if(!authorized(req)||!session)return sendJson(res,401,{ok:false,error:'Sesión vencida. Ingresa nuevamente.'});
- const state=readState(),viewer=state.users&&state.users[session.username],allowed=['Admin','Supervisor','Coordinador'];
+ const state=readStateSnapshot(),viewer=state.users&&state.users[session.username],allowed=['Admin','Supervisor','Coordinador'];
  if(!viewer||!allowed.includes(viewer.role))return sendJson(res,403,{ok:false,error:'No tienes permiso para consultar el detalle de lotes.'});
  if(viewer.role==='Supervisor')return sendJson(res,403,{ok:false,error:'El perfil Supervisor solo puede consultar porcentajes de avance y entrega.'});
  const model=workLotModel(url.searchParams.get('model')),code=String(url.searchParams.get('code')||'').trim().toUpperCase();
@@ -827,7 +827,7 @@ if(p==='/api/admin/work-lots/diagnostic'&&req.method==='GET'){
 if(p==='/api/work-lots'&&['GET','POST','PUT'].includes(req.method)){
  const token=String(req.headers.authorization||'').startsWith('Bearer ')?String(req.headers.authorization).slice(7):'',session=sessions.get(token);
  if(!authorized(req)||!session)return sendJson(res,401,{ok:false,error:'Sesión vencida. Ingresa nuevamente.'});
- const state=readState();let body={};
+ const state=readStateSnapshot();let body={};
  if(req.method==='GET'){
   const model=workLotModel(url.searchParams.get('model')),actor=session.username==='patinadores'?String(url.searchParams.get('username')||''):session.username;
   if(!model)return sendJson(res,400,{ok:false,error:'Selecciona un modelo válido.'});
