@@ -557,10 +557,11 @@ async function descargarCopiaAuditoriaAKT(){
  const msg=$('auditExportMsg');if(!isAdmin()){if(msg)msg.textContent='Esta descarga está reservada al Administrador.';return;}
  if(msg)msg.textContent='Preparando copia de solo lectura…';
  try{
-  const response=await fetch('/api/admin/data-export',{cache:'no-store'});
+  const token=sessionStorage.getItem('cc_session_token');if(!token)throw new Error('La sesión no está disponible. Cierra sesión e ingresa nuevamente como Administrador.');
+  const response=await fetch('/api/admin/data-export',{cache:'no-store',headers:{Authorization:'Bearer '+token}});
   if(!response.ok){let error='No se pudo descargar la copia.';try{const data=await response.json();error=data.error||error;}catch{}throw new Error(error);}
   const blob=await response.blob(),disposition=response.headers.get('Content-Disposition')||'',match=disposition.match(/filename="([^"]+)"/i),filename=match?match[1]:'familia-akt-auditoria.json';
-  const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=filename;document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+  const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=filename;link.style.display='none';document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),60000);
   if(msg)msg.textContent='Copia descargada. Súbela aquí al chat para revisar los datos sin tocar producción.';
  }catch(error){if(msg)msg.textContent='No se descargó ninguna copia: '+error.message;}
 }
