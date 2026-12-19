@@ -258,7 +258,11 @@ function validateStateTaskDeliveryChanges(saved,incoming,user,username){
  for(const old of saved){
   if(!old||typeof old!=='object')continue;
   const candidate=incoming.find(task=>task&&String(task.id)===String(old.id));
-  if(!candidate)continue;
+  if(!candidate){
+   const hasProductionHistory=workLotNumber(old.entregado)>0||workLotNumber(old.canastasEntregadas)>0||['entregas','confirmacionesCanastas','correcciones'].some(key=>Array.isArray(old[key])&&old[key].length>0)||!!old.entrega;
+   if(hasProductionHistory)throw new Error('No se puede eliminar una referencia que conserva entregas, canastas o correcciones históricas.');
+   continue;
+  }
   const changed=WORK_LOT_DELIVERY_FIELDS.some(key=>stableWorkString(old[key]??null)!==stableWorkString(candidate[key]??null));
   const oldTarget=workLotTarget(old),newTarget=workLotTarget(candidate);
   const targetChanged=stableWorkString(oldTarget)!==stableWorkString(newTarget);
