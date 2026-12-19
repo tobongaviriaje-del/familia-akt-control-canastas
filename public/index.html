@@ -92,26 +92,9 @@ async function cloudLoad(){
     const s=await r.json();
     continuidadWorkLotCache.clear();
     users=s.users&&typeof s.users==='object'?s.users:defaultUsers;
-    let removedSupervisorAccounts=false;
-    ['fredy','juandavid'].forEach(id=>{if(Object.prototype.hasOwnProperty.call(users,id)){delete users[id];removedSupervisorAccounts=true;}});
-    // Completar asignaciones estándar solo para cuentas conocidas sin puestos guardados.
-    // Si una cuenta ya tiene puestos propios, se respetan; no se modifican tareas ni entregas.
-    ['jorge','hamilton','juanesteban'].forEach(id=>{
-      if(users[id]&&(!Array.isArray(users[id].puestos)||users[id].puestos.length===0)&&Array.isArray(defaultUsers[id]?.puestos)&&defaultUsers[id].puestos.length){
-        users[id]={...users[id],puestos:[...defaultUsers[id].puestos],areas:[...(defaultUsers[id].areas||[])]};
-      }
-    });
+    // La carga de estado es de solo lectura: no retirar cuentas ni ajustar puestos
+    // automáticamente. Los cambios de usuarios y asignaciones requieren una acción explícita.
     cloudTasks=Array.isArray(s.tasks)?s.tasks:[];
-    // Habilitar PRE 35 para Jorge sin reemplazar sus puestos actuales ni tocar tareas/entregas.
-    let jorgePre35Added=false;
-    if(users.jorge&&users.jorge.role==='Patinador'){
-      const jorgePuestos=Array.isArray(users.jorge.puestos)?[...users.jorge.puestos]:[];
-      if(!jorgePuestos.some(p=>String(p).trim().toUpperCase()==='PRE 35')){
-        jorgePuestos.push('PRE 35');
-        users.jorge={...users.jorge,puestos:jorgePuestos,areas:[...new Set([...(Array.isArray(users.jorge.areas)?users.jorge.areas:[]),'PRE'])]};
-        jorgePre35Added=true;
-      }
-    }
     lpnCatalog=Array.isArray(s.lpnCatalog)?s.lpnCatalog:[];
     queuedStandardBatches=Array.isArray(s.queuedStandardBatches)?s.queuedStandardBatches:[];
     freeDeliveries=Array.isArray(s.freeDeliveries)?s.freeDeliveries:[];
@@ -123,7 +106,6 @@ async function cloudLoad(){
     localStorage.setItem('cc_lpn_catalog',JSON.stringify(lpnCatalog));
     localStorage.setItem('cc_free_deliveries',JSON.stringify(freeDeliveries));
     localStorage.setItem('cc_estibas_recibidas',JSON.stringify(estibasRecibidas));
-    if(jorgePre35Added||removedSupervisorAccounts)cloudSave();
     render();
     return true;
   }catch(e){
