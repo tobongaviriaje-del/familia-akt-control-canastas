@@ -91,7 +91,7 @@ test('protege credenciales, cambios administrativos y cierre de jornada', async 
   });
   assert.equal(sharedLogin.status, 200, 'el ingreso compartido de Patinadores debe funcionar');
   const sharedToken = sharedLogin.data.token;
-  const sharedLot = await request(baseUrl, '/api/work-lots?model=NKD&username=patinador', { token: sharedToken });
+  const sharedLot = await request(baseUrl, '/api/work-lots', { token: sharedToken, method: 'POST', body: { action: 'open', model: 'NKD', username: 'patinador' } });
   assert.equal(sharedLot.status, 200, 'el token compartido debe abrir el lote del perfil seleccionado');
   assert.equal(sharedLot.data.tasks.length, 1);
   const previousTask = sharedLot.data.tasks[0];
