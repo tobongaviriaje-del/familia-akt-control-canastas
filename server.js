@@ -861,27 +861,29 @@ if(p==='/api/work-lots'&&['GET','POST','PUT'].includes(req.method)){
  }
  const finish=(actor,model,action)=>{
   const user=state.users&&state.users[actor];if(!user||user.role!=='Patinador')return sendJson(res,403,{ok:false,error:'Esta función está disponible para Patinadores.'});
-  const rows=readWorkLots();let row;
-  try{
-   const selections=readWorkLotSelections(),remembered=selections[workLotSelectionKey(actor,model)];
-   const rememberedRow=remembered&&rows.find(x=>x&&x.model===model&&x.id===remembered.lotId);
-   const activeCodes=new Set((Array.isArray(state.tasks)?state.tasks:[]).filter(t=>t&&t.standardNKD&&workLotModel(t.standardMoto||(t.standardNKD?'NKD':''))===model).map(t=>String(t&&t.codigoLoteOperacion||'').trim().toUpperCase()).filter(Boolean));
-   const rememberedCodes=new Set((rememberedRow&&rememberedRow.tasks||[]).map(t=>String(t&&t.codigoLoteOperacion||'').trim().toUpperCase()).filter(Boolean));
-   const rememberedIsDifferentLot=!!(rememberedRow&&activeCodes.size&&rememberedCodes.size&&![...activeCodes].some(code=>rememberedCodes.has(code)));
-   // Conservar la selección si corresponde al mismo lote; reemplazarla solo si el código activo demuestra que es otro lote.
-   row=rememberedRow&&!rememberedIsDifferentLot?rememberedRow:ensureWorkLot(rows,state,model,actor);
-   if(!remembered||remembered.lotId!==String(row.id))rememberWorkLotSelection(actor,model,row,false);
-  }catch(e){return sendJson(res,503,{ok:false,error:e.message||'No se pudo recuperar el lote de trabajo.'});}
-  if(action==='GET')return sendJson(res,200,workLotResponse(row,user,actor,rows));
+  const rows=readWorkLots();
   if(action==='POST'){
-   if(body.action==='open'){rememberWorkLotSelection(actor,model,row,false);return sendJson(res,200,workLotResponse(row,user,actor,rows));}
-  if(body.action==='set-code'){
+   if(body.action==='open'){
+    let selected;
+    try{
+     const selections=readWorkLotSelections(),remembered=selections[workLotSelectionKey(actor,model)];
+     const rememberedRow=remembered&&rows.find(x=>x&&x.model===model&&x.id===remembered.lotId);
+     const activeCodes=new Set((Array.isArray(state.tasks)?state.tasks:[]).filter(t=>t&&t.standardNKD&&workLotModel(t.standardMoto||(t.standardNKD?'NKD':''))===model).map(t=>String(t&&t.codigoLoteOperacion||'').trim().toUpperCase()).filter(Boolean));
+     const rememberedCodes=new Set((rememberedRow&&rememberedRow.tasks||[]).map(t=>String(t&&t.codigoLoteOperacion||'').trim().toUpperCase()).filter(Boolean));
+     const rememberedIsDifferentLot=!!(rememberedRow&&activeCodes.size&&rememberedCodes.size&&![...activeCodes].some(code=>rememberedCodes.has(code)));
+     selected=rememberedRow&&!rememberedIsDifferentLot?rememberedRow:ensureWorkLot(rows,state,model,actor);
+     rememberWorkLotSelection(actor,model,selected,false);
+    }catch(e){return sendJson(res,503,{ok:false,error:e.message||'No se pudo abrir el lote de trabajo.'});}
+    return sendJson(res,200,workLotResponse(selected,user,actor,rows));
+   }
+   if(body.action==='set-code'){
     const selected=rows.find(x=>x.model===model&&x.id===String(body.lotId||''));if(!selected)return sendJson(res,404,{ok:false,error:'No se encontró el lote seleccionado.'});
     if(selected.updatedAt!==body.version)return sendJson(res,409,{ok:false,error:'Otro usuario cambió este lote. Actualiza la pantalla antes de guardar el código.'});
     const code=String(body.code||'').trim().toUpperCase();if(!/^[A-Z0-9-]{2,40}$/.test(code))return sendJson(res,400,{ok:false,error:'El número de lote debe tener entre 2 y 40 caracteres: letras, números o guion.'});
     if(!(selected.tasks||[]).some(task=>workLotUserCanTask(user,actor,task)))return sendJson(res,403,{ok:false,error:'No tienes puestos asignados en este lote.'});
     selected.codigoLoteOperacion=code;selected.codigoOperacionActualizadoPor=user.name||actor;selected.codigoOperacionActualizadoEn=new Date().toLocaleString('es-CO');selected.updatedAt=new Date().toISOString()+'#'+require('crypto').randomUUID();writeWorkLots(rows);
-    rememberWorkLotSelection(actor,model,selected,true);
+    // Guardar un código identifica la operación, pero no demuestra que ya hubo producción.
+    rememberWorkLotSelection(actor,model,selected,false);
     return sendJson(res,200,workLotResponse(selected,user,actor,rows));
    }
    if(body.action==='select'){
@@ -891,11 +893,18 @@ if(p==='/api/work-lots'&&['GET','POST','PUT'].includes(req.method)){
     rememberWorkLotSelection(actor,model,selected,false);
     return sendJson(res,200,workLotResponse(selected,user,actor,rows));
    }
-   if(body.action!=='next')return sendJson(res,400,{ok:false,error:'Acción de lote no válida.'});
-   if(!body.lotId)return sendJson(res,400,{ok:false,error:'Falta identificar el lote actual.'});const source=rows.find(x=>x.model===model&&x.id===String(body.lotId));if(!source)return sendJson(res,404,{ok:false,error:'El lote actual ya no existe. Actualiza la pantalla.'});const nextNo=source.number+1;let selected=rows.find(x=>x.model===model&&x.number===nextNo);
-   if(!selected){const cloned=(row.tasks||[]).map(t=>{const copy={...t,entregado:0,estado:'Pendiente',entregas:[],entrega:null,canastasEntregadas:0,confirmacionesCanastas:[]};for(const field of WORK_LOT_OPERATION_FIELDS)delete copy[field];return copy;});const now=new Date().toISOString();selected={id:require('crypto').randomUUID(),model,number:nextNo,tasks:cloned,createdBy:actor,createdAt:now,updatedAt:now};rows.push(selected);writeWorkLots(rows);}
-   rememberWorkLotSelection(actor,model,selected);
-   return sendJson(res,200,workLotResponse(selected,user,actor,rows));
+   if(body.action==='next'){
+    if(!body.lotId)return sendJson(res,400,{ok:false,error:'Falta identificar el lote actual.'});
+    const source=rows.find(x=>x.model===model&&x.id===String(body.lotId));if(!source)return sendJson(res,404,{ok:false,error:'El lote actual ya no existe. Actualiza la pantalla.'});
+    const nextNo=source.number+1;let selected=rows.find(x=>x.model===model&&x.number===nextNo);
+    if(!selected){
+     const cloned=(source.tasks||[]).map(t=>{const copy={...t,entregado:0,estado:'Pendiente',entregas:[],entrega:null,canastasEntregadas:0,confirmacionesCanastas:[]};for(const field of WORK_LOT_OPERATION_FIELDS)delete copy[field];return copy;});
+     const now=new Date().toISOString();selected={id:require('crypto').randomUUID(),model,number:nextNo,tasks:cloned,createdBy:actor,createdAt:now,updatedAt:now};rows.push(selected);writeWorkLots(rows);
+    }
+    rememberWorkLotSelection(actor,model,selected,false);
+    return sendJson(res,200,workLotResponse(selected,user,actor,rows));
+   }
+   return sendJson(res,400,{ok:false,error:'Acción de lote no válida.'});
   }
   if(action==='PUT'){
    if(!body.lotId||!body.version)return sendJson(res,400,{ok:false,error:'Falta identificar la versión del lote.'});
@@ -903,6 +912,7 @@ if(p==='/api/work-lots'&&['GET','POST','PUT'].includes(req.method)){
    if(selected.updatedAt!==body.version)return sendJson(res,409,{ok:false,error:'Otro usuario guardó cambios en este lote. Actualiza antes de continuar.'});
    let merged;try{merged=validateWorkLot(selected.tasks||[],body.tasks,user,actor);}catch(e){return sendJson(res,403,{ok:false,error:e.message||'No se pudo validar el cambio.'});}
    selected.tasks=merged;const savedAt=new Date().toISOString();if(workLotIsCompleted(selected)){if(!selected.completedAt)selected.completedAt=savedAt;}else delete selected.completedAt;selected.updatedAt=savedAt+'#'+require('crypto').randomUUID();writeWorkLots(rows);
+   // Solo un guardado de producción validado marca el lote como iniciado.
    rememberWorkLotSelection(actor,model,selected,true);
    return sendJson(res,200,workLotResponse(selected,user,actor,rows));
   }
