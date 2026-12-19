@@ -828,6 +828,37 @@ if(p==='/api/work-lots'&&['GET','POST','PUT'].includes(req.method)){
  const token=String(req.headers.authorization||'').startsWith('Bearer ')?String(req.headers.authorization).slice(7):'',session=sessions.get(token);
  if(!authorized(req)||!session)return sendJson(res,401,{ok:false,error:'Sesión vencida. Ingresa nuevamente.'});
  const state=readState();let body={};
+ if(req.method==='GET'){
+  const model=workLotModel(url.searchParams.get('model')),actor=session.username==='patinadores'?String(url.searchParams.get('username')||''):session.username;
+  if(!model)return sendJson(res,400,{ok:false,error:'Selecciona un modelo válido.'});
+  const user=state.users&&state.users[actor];if(!user||user.role!=='Patinador')return sendJson(res,403,{ok:false,error:'Esta función está disponible para Patinadores.'});
+  try{
+   const rows=readWorkLots(),selections=readWorkLotSelections(),remembered=selections[workLotSelectionKey(actor,model)];
+   const rememberedRow=remembered&&rows.find(x=>x&&x.model===model&&x.id===remembered.lotId);
+   const activeTasks=(Array.isArray(state.tasks)?state.tasks:[]).filter(x=>x&&x.standardNKD&&workLotModel(x.standardMoto||(x.standardNKD?'NKD':''))===model);
+   const activeCodes=new Set(activeTasks.map(x=>String(x.codigoLoteOperacion||'').trim().toUpperCase()).filter(Boolean));
+   const rememberedCodes=new Set((rememberedRow&&rememberedRow.tasks||[]).map(x=>String(x.codigoLoteOperacion||'').trim().toUpperCase()).filter(Boolean));
+   const rememberedIsDifferentLot=!!(rememberedRow&&activeCodes.size&&rememberedCodes.size&&![...activeCodes].some(code=>rememberedCodes.has(code)));
+   let row=rememberedRow&&!rememberedIsDifferentLot?rememberedRow:null;
+   if(!row){
+    const activeIds=new Set(activeTasks.map(x=>String(x.id||'')).filter(Boolean));
+    if(activeIds.size){
+     const matches=rows.filter(x=>x&&x.model===model).map(candidate=>({candidate,overlap:(Array.isArray(candidate.tasks)?candidate.tasks:[]).reduce((n,x)=>n+(activeIds.has(String(x&&x.id||''))?1:0),0)})).filter(x=>x.overlap>0).sort((a,b)=>b.overlap-a.overlap||workLotNumber(b.candidate.number)-workLotNumber(a.candidate.number));
+     if(matches.length)row=matches[0].candidate;
+    }
+   }
+   if(!row){
+    const candidates=rows.filter(x=>x&&x.model===model);
+    if(!activeTasks.length)row=candidates.sort((a,b)=>workLotNumber(b.number)-workLotNumber(a.number))[0]||null;
+    else{
+     const hasDifferentLotCode=activeCodes.size&&candidates.some(candidate=>{const codes=new Set((candidate.tasks||[]).map(x=>String(x&&x.codigoLoteOperacion||'').trim().toUpperCase()).filter(Boolean));return codes.size&&![...activeCodes].some(code=>codes.has(code));});
+     if(!hasDifferentLotCode)row=candidates.sort((a,b)=>workLotNumber(b.number)-workLotNumber(a.number))[0]||null;
+    }
+   }
+   if(!row)return sendJson(res,404,{ok:false,error:'Todavía no hay un lote de trabajo abierto para este modelo. Selecciona el modelo nuevamente para abrirlo.'});
+   return sendJson(res,200,workLotResponse(row,user,actor,rows));
+  }catch(e){console.error('Error leyendo lote de trabajo:',e);return sendJson(res,503,{ok:false,error:'No se pudo leer el lote de trabajo.'});}
+ }
  const finish=(actor,model,action)=>{
   const user=state.users&&state.users[actor];if(!user||user.role!=='Patinador')return sendJson(res,403,{ok:false,error:'Esta función está disponible para Patinadores.'});
   const rows=readWorkLots();let row;
@@ -843,7 +874,8 @@ if(p==='/api/work-lots'&&['GET','POST','PUT'].includes(req.method)){
   }catch(e){return sendJson(res,503,{ok:false,error:e.message||'No se pudo recuperar el lote de trabajo.'});}
   if(action==='GET')return sendJson(res,200,workLotResponse(row,user,actor,rows));
   if(action==='POST'){
-   if(body.action==='set-code'){
+   if(body.action==='open'){rememberWorkLotSelection(actor,model,row,false);return sendJson(res,200,workLotResponse(row,user,actor,rows));}
+  if(body.action==='set-code'){
     const selected=rows.find(x=>x.model===model&&x.id===String(body.lotId||''));if(!selected)return sendJson(res,404,{ok:false,error:'No se encontró el lote seleccionado.'});
     if(selected.updatedAt!==body.version)return sendJson(res,409,{ok:false,error:'Otro usuario cambió este lote. Actualiza la pantalla antes de guardar el código.'});
     const code=String(body.code||'').trim().toUpperCase();if(!/^[A-Z0-9-]{2,40}$/.test(code))return sendJson(res,400,{ok:false,error:'El número de lote debe tener entre 2 y 40 caracteres: letras, números o guion.'});
@@ -875,7 +907,6 @@ if(p==='/api/work-lots'&&['GET','POST','PUT'].includes(req.method)){
    return sendJson(res,200,workLotResponse(selected,user,actor,rows));
   }
  };
- if(req.method==='GET'){const model=workLotModel(url.searchParams.get('model')),actor=session.username==='patinadores'?String(url.searchParams.get('username')||''):session.username;if(!model)return sendJson(res,400,{ok:false,error:'Selecciona un modelo válido.'});try{return finish(actor,model,'GET');}catch(e){console.error('Error leyendo lote de trabajo:',e);return sendJson(res,500,{ok:false,error:'No se pudo leer el lote de trabajo.'});}}
  let raw='';req.on('data',c=>{raw+=c;if(raw.length>10000000)req.destroy();});req.on('end',()=>{try{body=JSON.parse(raw||'{}');const model=workLotModel(body.model),actor=session.username==='patinadores'?String(body.username||''):session.username;if(!model)return sendJson(res,400,{ok:false,error:'Selecciona un modelo válido.'});return finish(actor,model,req.method);}catch(e){return sendJson(res,400,{ok:false,error:'Solicitud de lote inválida.'});}});return;
 }
 if(p==='/api/admin/activate-work-lot'&&req.method==='POST'){
