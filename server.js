@@ -854,7 +854,6 @@ if(p==='/api/work-lots'&&['GET','POST','PUT'].includes(req.method)){
   }catch(e){return sendJson(res,503,{ok:false,error:e.message||'No se pudo recuperar el lote de trabajo.'});}
   if(action==='POST'){
    if(body.action==='ensure'){
-    rememberWorkLotSelection(actor,model,row,false);
     return sendJson(res,200,workLotResponse(row,user,actor,rows));
    }
    if(body.action==='set-code'){
