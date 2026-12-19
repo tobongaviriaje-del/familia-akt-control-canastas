@@ -147,7 +147,12 @@ test('Patinadores abre el lote activo del modelo y no una selección histórica 
  t.after(async()=>{child.kill('SIGTERM');await new Promise(resolve=>{if(child.exitCode!==null)return resolve();child.once('exit',resolve);setTimeout(resolve,1500).unref();});fs.rmSync(temp,{recursive:true,force:true});});
  await waitForHealth(baseUrl,child);
  const login=await request(baseUrl,'/api/login',{method:'POST',body:{username:'patinador1',password:'TestDia123'}});assert.equal(login.status,200);const token=login.data.token;
- const opened=await request(baseUrl,'/api/work-lots?model=CR4%20125&username=patinador1',{token});
+ const beforeLots=fs.readFileSync(path.join(dataDir,'work-lots.json'),'utf8'),beforeSelection=fs.readFileSync(path.join(dataDir,'work-lot-selections.json'),'utf8');
+ const read=await request(baseUrl,'/api/work-lots?model=CR4%20125&username=patinador1',{token});
+ assert.equal(read.status,404,'GET no debe crear un lote nuevo al detectar que la selección anterior quedó obsoleta');
+ assert.equal(fs.readFileSync(path.join(dataDir,'work-lots.json'),'utf8'),beforeLots,'GET no debe modificar lotes históricos');
+ assert.equal(fs.readFileSync(path.join(dataDir,'work-lot-selections.json'),'utf8'),beforeSelection,'GET no debe reemplazar selecciones');
+ const opened=await request(baseUrl,'/api/work-lots',{token,method:'POST',body:{action:'ensure',model:'CR4 125',username:'patinador1'}});
  assert.equal(opened.status,200,JSON.stringify(opened.data));assert.equal(opened.data.lot.codigoLoteOperacion,'CR4-HOY');assert.equal(opened.data.tasks.length,1);assert.equal(opened.data.tasks[0].id,'cr4-today-1');assert.equal(opened.data.tasks[0].entregado,35);
  const rows=JSON.parse(fs.readFileSync(path.join(dataDir,'work-lots.json'),'utf8'));assert.equal(rows.length,2);assert.equal(rows.find(x=>x.id==='cr4-historic-lot').tasks[0].entregado,120);assert.equal(rows.find(x=>x.id===opened.data.lot.id).number,92);
  const selection=JSON.parse(fs.readFileSync(path.join(dataDir,'work-lot-selections.json'),'utf8'));assert.equal(selection['patinador1|CR4 125'].lotId,opened.data.lot.id);
