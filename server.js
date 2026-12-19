@@ -81,11 +81,18 @@ if(!fs.existsSync(STATE_FILE)){
  fs.writeFileSync(STATE_FILE,JSON.stringify(initialState,null,2),{mode:0o600});
 }
 }
+const retiredPatinadores=['juanesteban','jorge','hamilton'];
+const restrictedAccounts=[...retiredPatinadores,'mesanin'];
+function applyAccountReadRules(state){
+ if(!state.users||typeof state.users!=='object'||Array.isArray(state.users))state.users={};
+ for(const key of restrictedAccounts)if(Object.prototype.hasOwnProperty.call(state.users,key))delete state.users[key];
+ if(state.users.fredy&&state.users.fredy.role==='Admin')state.users.fredy.role='Supervisor';
+ return state;
+}
 function readState(){
 ensureState();
 try{
-const s=JSON.parse(fs.readFileSync(STATE_FILE,'utf8'));
-if(!s.users||typeof s.users!=='object'||Array.isArray(s.users))s.users={};
+const s=applyAccountReadRules(JSON.parse(fs.readFileSync(STATE_FILE,'utf8')));
 if(!Array.isArray(s.tasks))s.tasks=[];
 if(!Array.isArray(s.lpnCatalog))s.lpnCatalog=[];
 if(!Array.isArray(s.freeDeliveries))s.freeDeliveries=[];
@@ -95,14 +102,26 @@ return s;
 function readStateSnapshot(){
  try{
   if(!fs.existsSync(STATE_FILE))throw new Error('No existe el estado persistente.');
-  const s=JSON.parse(fs.readFileSync(STATE_FILE,'utf8'));
-  if(!s.users||typeof s.users!=='object'||Array.isArray(s.users))s.users={};
+  const s=applyAccountReadRules(JSON.parse(fs.readFileSync(STATE_FILE,'utf8')));
   if(!Array.isArray(s.tasks))s.tasks=[];
   return s;
  }catch(e){console.error('No se pudo leer el estado en modo consulta:',e.message);throw new Error('No se pudo consultar el estado persistente.');}
 }
 
-function writeState(s){ensureState();const tmp=STATE_FILE+'.tmp';fs.writeFileSync(tmp,JSON.stringify(s,null,2));fs.renameSync(tmp,STATE_FILE);}
+function writeState(s){
+ ensureState();
+ // Las cuentas sujetas a restricción se conservan en el archivo; solo se excluyen
+ // de las vistas y autorizaciones de runtime. La lectura no las elimina.
+ try{
+  const stored=JSON.parse(fs.readFileSync(STATE_FILE,'utf8'));
+  if(!s.users||typeof s.users!=='object'||Array.isArray(s.users))s.users={};
+  for(const key of restrictedAccounts){
+   if(stored.users&&Object.prototype.hasOwnProperty.call(stored.users,key)&&!Object.prototype.hasOwnProperty.call(s.users,key))s.users[key]=stored.users[key];
+  }
+  if(stored.users&&stored.users.fredy&&stored.users.fredy.role==='Admin'&&s.users.fredy&&s.users.fredy.role==='Supervisor')s.users.fredy.role='Admin';
+ }catch(e){throw new Error('No se pudo preservar el registro de cuentas antes de guardar el estado.');}
+ const tmp=STATE_FILE+'.tmp';fs.writeFileSync(tmp,JSON.stringify(s,null,2));fs.renameSync(tmp,STATE_FILE);
+}
 function archiveTasks(tasks,meta={}){fs.mkdirSync(HISTORY_DIR,{recursive:true});const stamp=new Date().toISOString().replace(/[:.]/g,'-');const file=path.join(HISTORY_DIR,'jornada-'+stamp+'.json');fs.writeFileSync(file,JSON.stringify({app:'Familia AKT Control de Canastas',fechaCierre:new Date().toISOString(),meta,tasks},null,2));return {file:path.basename(file),count:tasks.length};}
 const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml; charset=utf-8','.png':'image/png','.jpg':'image/jpeg'};
 
@@ -720,7 +739,7 @@ if(p==='/api/admin/work-lots/diagnostic-cr4'&&req.method==='GET'){
  const token=String(req.headers.authorization||'').startsWith('Bearer ')?String(req.headers.authorization).slice(7):'',session=sessions.get(token);
  if(!authorized(req)||!session)return sendJson(res,401,{ok:false,error:'Sesión vencida. Ingresa nuevamente.'});
  let state;
- try{state=JSON.parse(fs.readFileSync(STATE_FILE,'utf8'));}catch(e){return sendJson(res,503,{ok:false,error:'No se pudo verificar el acceso administrativo.'});}
+ try{state=applyAccountReadRules(JSON.parse(fs.readFileSync(STATE_FILE,'utf8')));}catch(e){return sendJson(res,503,{ok:false,error:'No se pudo verificar el acceso administrativo.'});}
  const viewer=state.users&&state.users[session.username];
  if(!viewer||viewer.role!=='Admin')return sendJson(res,403,{ok:false,error:'Solo Admin puede consultar este diagnóstico.'});
  const model=workLotModel(url.searchParams.get('model')),code=String(url.searchParams.get('code')||'').trim().toUpperCase();
@@ -768,7 +787,7 @@ if(p==='/api/admin/work-lots/diagnostic'&&req.method==='GET'){
  const token=String(req.headers.authorization||'').startsWith('Bearer ')?String(req.headers.authorization).slice(7):'',session=sessions.get(token);
  if(!authorized(req)||!session)return sendJson(res,401,{ok:false,error:'Sesión vencida. Ingresa nuevamente.'});
  let state;
- try{state=JSON.parse(fs.readFileSync(STATE_FILE,'utf8'));}catch(e){return sendJson(res,503,{ok:false,error:'No se pudo verificar el acceso administrativo.'});}
+ try{state=applyAccountReadRules(JSON.parse(fs.readFileSync(STATE_FILE,'utf8')));}catch(e){return sendJson(res,503,{ok:false,error:'No se pudo verificar el acceso administrativo.'});}
  const viewer=state.users&&state.users[session.username];
  if(!viewer||viewer.role!=='Admin')return sendJson(res,403,{ok:false,error:'Solo Admin puede consultar este diagnóstico.'});
  const model=workLotModel(url.searchParams.get('model')),code=String(url.searchParams.get('code')||'').trim().toUpperCase();
