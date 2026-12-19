@@ -1275,12 +1275,12 @@ if(p==='/api/admin/data-export'&&req.method==='GET'){
    if(!value||typeof value!=='object')return value;
    const out={};
    for(const [key,item] of Object.entries(value)){
-    if(/(?:^pass(?:word|dia|noche)?$|token|secret|credential|api.?key|session)/i.test(key))continue;
+    if(/pass|token|secret|credential|api.?key|session|patinadoresauth/i.test(key))continue;
     out[key]=stripSecrets(item);
    }
    return out;
   };
-  const state=stripSecrets(rawState),workLots=readWorkLots(),workLotSelections=stripSecrets(readWorkLotSelections()),history=[];
+  const state=stripSecrets(rawState),workLots=stripSecrets(readWorkLots()),workLotSelections=stripSecrets(readWorkLotSelections()),history=[];
   let totalBytes=Buffer.byteLength(JSON.stringify(state))+Buffer.byteLength(JSON.stringify(workLots))+Buffer.byteLength(JSON.stringify(workLotSelections));
   if(totalBytes>40*1024*1024)throw new Error('Los datos principales superan el límite de exportación de 40 MB.');
   if(fs.existsSync(HISTORY_DIR)){
