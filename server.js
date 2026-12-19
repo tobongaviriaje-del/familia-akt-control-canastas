@@ -72,7 +72,7 @@ async function sendAssistantResponse(res,payload,question){
 function authorized(req){const h=String(req.headers.authorization||'');const token=h.startsWith('Bearer ')?h.slice(7):'';const session=sessions.get(token);if(!session)return false;if(session.expires<Date.now()){sessions.delete(token);return false;}session.expires=Date.now()+SESSION_TTL;return true;}
 
 // Las cuentas retiradas se conservan en el archivo, pero no pueden iniciar sesión.
-const disabledUsernames=new Set(['juanesteban','jorge','hamilton','mesanin']);
+const disabledUsernames=new Set(['juanesteban','jorge','hamilton','mesanin','juandavid']);
 function applyRuntimeAccessPolicy(state){
  if(state.users&&state.users.fredy&&state.users.fredy.role==='Admin')state.users.fredy={...state.users.fredy,role:'Supervisor'};
  return state;
