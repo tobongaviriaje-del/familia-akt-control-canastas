@@ -73,8 +73,6 @@ function authorized(req){const h=String(req.headers.authorization||'');const tok
 
 // Las cuentas se crean explícitamente. Nunca se restaura una contraseña
 // administrativa conocida ni se recrean usuarios borrados al leer el estado.
-const retiredPatinadores=['juanesteban','jorge','hamilton'];
-
 function ensureState(){
 fs.mkdirSync(DATA_DIR,{recursive:true});
 if(!fs.existsSync(STATE_FILE)){
@@ -89,10 +87,6 @@ ensureState();
 try{
 const s=JSON.parse(fs.readFileSync(STATE_FILE,'utf8'));
 if(!s.users||typeof s.users!=='object'||Array.isArray(s.users))s.users={};
-let usersChanged=false;
-for(const key of [...retiredPatinadores,'mesanin']){if(Object.prototype.hasOwnProperty.call(s.users,key)){delete s.users[key];usersChanged=true;}}
-if(usersChanged)writeState(s);
-if(s.users.fredy && s.users.fredy.role==='Admin'){s.users.fredy.role='Supervisor';writeState(s);}
 if(!Array.isArray(s.tasks))s.tasks=[];
 if(!Array.isArray(s.lpnCatalog))s.lpnCatalog=[];
 if(!Array.isArray(s.freeDeliveries))s.freeDeliveries=[];
@@ -646,9 +640,11 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
    // Mostrar lotes parciales o completados hoy por producción real, sin
    // conservar completados de jornadas anteriores en la vista operativa.
    const completed=pending<=0;
+   // Excepción aprobada: los lotes parciales trabajados el 4 o 5 de diciembre
+   // permanecen visibles hasta completarse, incluso si cambió la selección.
+   const workedDec4Or5=!completed&&(workLotHasPositiveProductionOnDate(currentTasks,'2026-12-04')||workLotHasPositiveProductionOnDate(currentTasks,'2026-12-05'));
    // updatedAt o un acumulado histórico no demuestran producción de hoy.
-   // Solo un movimiento positivo fechado hoy activa el lote en esta vista.
-   const workedToday=workLotHasPositiveProductionOnDate(currentTasks,today);
+   const workedToday=workLotHasPositiveProductionOnDate(currentTasks,today)||workedDec4Or5;
    if(!workedToday)continue;
    const patinadores=new Set(Object.entries(users).filter(([username,user])=>user&&user.role==='Patinador'&&currentTasks.some(task=>workLotUserCanTask(user,username,task))).map(([username,user])=>String(user.name||user.nombre||username)));
    activeByLot.set(String(row.id),{row,model,patinadores,startedAt:row.updatedAt||row.createdAt||null,currentTasks});
@@ -696,6 +692,7 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
     }).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name,'es'));
     return {id:lot.id,model:lot.model,number:lot.number,codigoLoteOperacion:lot.codigoLoteOperacion,percentage:totalUnits?Math.min(100,100*deliveredUnits/totalUnits):0,patinadores};
    });
+   supervisorLots.sort((a,b)=>a.percentage-b.percentage||a.model.localeCompare(b.model,'es')||a.number-b.number);
    return sendJson(res,200,{ok:true,soloLectura:true,role:viewer.role,source:'patinador-selections+work-lots',lots:supervisorLots});
   }
   return sendJson(res,200,{ok:true,soloLectura:true,role:viewer.role,source:'patinador-selections+work-lots',lots});
@@ -704,7 +701,7 @@ if(p==='/api/admin/work-lots/progress'&&req.method==='GET'){
 if(p==='/api/work-lots/overview'&&req.method==='GET'){
  const token=String(req.headers.authorization||'').startsWith('Bearer ')?String(req.headers.authorization).slice(7):'',session=sessions.get(token);
  if(!authorized(req)||!session)return sendJson(res,401,{ok:false,error:'Sesión vencida. Ingresa nuevamente.'});
- const state=readState(),viewer=state.users&&state.users[session.username],allowed=['Admin','Supervisor','Coordinador'];
+ const state=readStateSnapshot(),viewer=state.users&&state.users[session.username],allowed=['Admin','Supervisor','Coordinador'];
  if(!viewer||!allowed.includes(viewer.role))return sendJson(res,403,{ok:false,error:'No tienes permiso para consultar el detalle de lotes.'});
  if(viewer.role==='Supervisor')return sendJson(res,403,{ok:false,error:'El perfil Supervisor solo puede consultar porcentajes de avance y entrega.'});
  const model=workLotModel(url.searchParams.get('model')),code=String(url.searchParams.get('code')||'').trim().toUpperCase();
@@ -822,15 +819,44 @@ if(p==='/api/work-lots'&&['GET','POST','PUT'].includes(req.method)){
   try{
    const selections=readWorkLotSelections(),remembered=selections[workLotSelectionKey(actor,model)];
    const rememberedRow=remembered&&rows.find(x=>x&&x.model===model&&x.id===remembered.lotId);
-   const activeCodes=new Set((Array.isArray(state.tasks)?state.tasks:[]).filter(t=>t&&t.standardNKD&&workLotModel(t.standardMoto||(t.standardNKD?'NKD':''))===model).map(t=>String(t&&t.codigoLoteOperacion||'').trim().toUpperCase()).filter(Boolean));
+   const activeTasks=(Array.isArray(state.tasks)?state.tasks:[]).filter(t=>t&&t.standardNKD&&workLotModel(t.standardMoto||(t.standardNKD?'NKD':''))===model);
+   const activeCodes=new Set(activeTasks.map(t=>String(t&&t.codigoLoteOperacion||'').trim().toUpperCase()).filter(Boolean));
    const rememberedCodes=new Set((rememberedRow&&rememberedRow.tasks||[]).map(t=>String(t&&t.codigoLoteOperacion||'').trim().toUpperCase()).filter(Boolean));
    const rememberedIsDifferentLot=!!(rememberedRow&&activeCodes.size&&rememberedCodes.size&&![...activeCodes].some(code=>rememberedCodes.has(code)));
-   // Conservar la selección si corresponde al mismo lote; reemplazarla solo si el código activo demuestra que es otro lote.
+   if(action==='GET'){
+    // Una consulta solo localiza una instantánea existente; no crea lotes,
+    // incorpora referencias ni persiste selecciones.
+    row=rememberedRow&&!rememberedIsDifferentLot?rememberedRow:null;
+    if(!row){
+     const activeIds=new Set(activeTasks.map(task=>String(task&&task.id||'')).filter(Boolean));
+     if(activeIds.size){
+      const matches=rows.filter(candidate=>candidate&&candidate.model===model).map(candidate=>({
+       candidate,
+       overlap:(Array.isArray(candidate.tasks)?candidate.tasks:[]).reduce((count,task)=>count+(activeIds.has(String(task&&task.id||''))?1:0),0)
+      })).filter(item=>item.overlap>0).sort((a,b)=>b.overlap-a.overlap||workLotNumber(b.candidate.number)-workLotNumber(a.candidate.number));
+      if(matches.length)row=matches[0].candidate;
+     }
+     if(!row){
+      const candidates=rows.filter(candidate=>candidate&&candidate.model===model);
+      const hasDifferentLotCode=activeCodes.size&&candidates.some(candidate=>{
+       const codes=new Set((candidate.tasks||[]).map(task=>String(task&&task.codigoLoteOperacion||'').trim().toUpperCase()).filter(Boolean));
+       return codes.size&&![...activeCodes].some(code=>codes.has(code));
+      });
+      if(!hasDifferentLotCode)row=candidates.sort((a,b)=>workLotNumber(b.number)-workLotNumber(a.number))[0]||null;
+     }
+    }
+    if(!row)return sendJson(res,404,{ok:false,error:'No hay un lote de trabajo creado para este modelo. Se puede preparar mediante una solicitud explícita.'});
+    return sendJson(res,200,workLotResponse(row,user,actor,rows));
+   }
+   // La preparación o actualización del lote se realiza solo mediante POST.
    row=rememberedRow&&!rememberedIsDifferentLot?rememberedRow:ensureWorkLot(rows,state,model,actor);
    if(!remembered||remembered.lotId!==String(row.id))rememberWorkLotSelection(actor,model,row,false);
   }catch(e){return sendJson(res,503,{ok:false,error:e.message||'No se pudo recuperar el lote de trabajo.'});}
-  if(action==='GET')return sendJson(res,200,workLotResponse(row,user,actor,rows));
   if(action==='POST'){
+   if(body.action==='ensure'){
+    rememberWorkLotSelection(actor,model,row,false);
+    return sendJson(res,200,workLotResponse(row,user,actor,rows));
+   }
    if(body.action==='set-code'){
     const selected=rows.find(x=>x.model===model&&x.id===String(body.lotId||''));if(!selected)return sendJson(res,404,{ok:false,error:'No se encontró el lote seleccionado.'});
     if(selected.updatedAt!==body.version)return sendJson(res,409,{ok:false,error:'Otro usuario cambió este lote. Actualiza la pantalla antes de guardar el código.'});
@@ -1059,7 +1085,7 @@ if(p==='/api/admin/archive-completed-lot'&&req.method==='POST'){
 }
 
 if(p==='/api/admin/reference-photos/diagnostic'&&req.method==='GET'){
- const token=String(req.headers.authorization||'').startsWith('Bearer ')?String(req.headers.authorization).slice(7):'',session=sessions.get(token),state=readState();
+ const token=String(req.headers.authorization||'').startsWith('Bearer ')?String(req.headers.authorization).slice(7):'',session=sessions.get(token),state=readStateSnapshot();
  if(!authorized(req)||!session||session.username!=='admin'||!state.users[session.username]||state.users[session.username].role!=='Admin')return sendJson(res,403,{ok:false,error:'Solo el administrador puede consultar este diagnóstico.'});
  const models=[{key:'nkd',name:'NKD',match:t=>!!t.standardNKD&&String(t.standardMoto||t.modelo||'NKD').trim().toUpperCase()==='NKD'},{key:'cr4125',name:'CR4 125',match:t=>String(t.standardMoto||t.modelo||t.modeloMoto||'').trim().toUpperCase().replace(/[-_]/g,' ')==='CR4 125'},{key:'cr4150',name:'CR4-150',match:t=>['CR4 150','CR4-150'].includes(String(t.standardMoto||t.modelo||t.modeloMoto||'').trim().toUpperCase())},{key:'xrs180',name:'XRS-180',match:t=>String(t.standardMoto||t.modelo||t.modeloMoto||'').trim().toUpperCase().replace(/[-_ ]/g,'')==='XRS180'},{key:'chr',name:'CHR',match:t=>String(t.standardMoto||t.modelo||t.modeloMoto||'').trim().toUpperCase()==='CHR'}];
  const normPos=v=>{const x=String(v||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ');let m=x.match(/^pre\s*0*(\d+)$/);if(m)return 'pre '+Number(m[1]);m=x.match(/^0*(\d+)\s*(derecho|izquierdo)$/);if(m)return m[2]+' '+Number(m[1]);m=x.match(/^(derecho|izquierdo|final(?: de linea)?)\s*0*(\d+)$/);if(m)return (m[1].startsWith('final')?'final':m[1])+' '+Number(m[2]);return x;};
