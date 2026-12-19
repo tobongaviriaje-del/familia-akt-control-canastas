@@ -48,7 +48,7 @@ test('Patinadores y Administración reciben el lote de trabajo realmente selecci
  fs.writeFileSync(path.join(dataDir,'state.json'),JSON.stringify(state));
  fs.writeFileSync(path.join(dataDir,'work-lots.json'),JSON.stringify(lots));
  fs.writeFileSync(path.join(dataDir,'work-lot-selections.json'),JSON.stringify({'patinador1|CHR':{lotId:'chr-today-3',startedAt:now,updatedAt:now},'patinador2|CR4 125':{lotId:'cr4-stale-1',startedAt:old,updatedAt:old},'patinador2|CHR':{lotId:'chr-expired-0',startedAt:old,updatedAt:old}}));
- const beforeState=fs.readFileSync(path.join(dataDir,'state.json'),'utf8'),beforeLots=fs.readFileSync(path.join(dataDir,'work-lots.json'),'utf8');
+ const beforeState=fs.readFileSync(path.join(dataDir,'state.json'),'utf8'),beforeLots=fs.readFileSync(path.join(dataDir,'work-lots.json'),'utf8'),beforeSelections=fs.readFileSync(path.join(dataDir,'work-lot-selections.json'),'utf8');
  const port=await freePort(),baseUrl='http://127.0.0.1:'+port;
  const child=spawn(process.execPath,['server.js'],{cwd:temp,env:{...process.env,PORT:String(port)},stdio:'ignore'});
  t.after(async()=>{child.kill('SIGTERM');await new Promise(resolve=>{if(child.exitCode!==null)return resolve();child.once('exit',resolve);setTimeout(resolve,1500).unref();});fs.rmSync(temp,{recursive:true,force:true});});
@@ -75,6 +75,7 @@ test('Patinadores y Administración reciben el lote de trabajo realmente selecci
  assert.match(favicon.data,/svg/i);
  assert.equal(fs.readFileSync(path.join(dataDir,'state.json'),'utf8'),beforeState,'consultar lotes visibles no debe cambiar el estado productivo');
  assert.equal(fs.readFileSync(path.join(dataDir,'work-lots.json'),'utf8'),beforeLots,'ocultar lotes antiguos no debe borrar ni reescribir históricos');
+ assert.equal(fs.readFileSync(path.join(dataDir,'work-lot-selections.json'),'utf8'),beforeSelections,'GET /api/work-lots no debe crear ni actualizar selecciones del patinador.');
 });
 
 

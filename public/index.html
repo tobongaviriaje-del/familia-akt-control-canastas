@@ -1148,9 +1148,8 @@ function actualizarEtiquetaEstandar(){
  if(msg){const n=getTasks().filter(x=>x.standardNKD&&modeloDeTareaEstandar(x)===modelo).length;msg.className='muted';msg.textContent=n?'Este modelo ya tiene '+n+' referencias guardadas. Puedes cargar un Excel para actualizar solo '+modelo+'.':'Aún no hay estándar guardado para '+modelo+'.';}
 }
 async function loadPatinadorWorkLot(modelo){
- const url='/api/work-lots?model='+encodeURIComponent(modelo)+'&username='+encodeURIComponent(current?.username||'');
- const r=await fetch(url,{cache:'no-store'}),data=await r.json().catch(()=>({}));
- if(!r.ok)throw new Error(data.error||'No se pudo cargar el lote de trabajo.');
+ const r=await fetch('/api/work-lots',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'open',model:modelo,username:current?.username||''}),cache:'no-store'}),data=await r.json().catch(()=>({}));
+ if(!r.ok||!data.ok)throw new Error(data.error||'No se pudo abrir el lote de trabajo.');
  patinadorWorkLot={...data.lot,lots:data.lots||[]};cloudTasks=Array.isArray(data.tasks)?data.tasks:[];
  localStorage.setItem('cc_tasks',JSON.stringify(cloudTasks));renderPatinadorChecklist();
 }
