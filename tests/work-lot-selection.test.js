@@ -63,6 +63,7 @@ test('recuerda el lote seleccionado por patinador y modelo después de iniciar s
  const initial=await request(baseUrl,'/api/work-lots?model=CHR&username=patinador1',{token});
  assert.equal(initial.status,200,JSON.stringify(initial.data));
  assert.equal(initial.data.lot.id,'chr-lot-2','sin selección previa debe abrir el lote vigente de mayor número');
+ assert.equal(fs.existsSync(path.join(dataDir,'work-lot-selections.json')),false,'GET /api/work-lots debe consultar el lote vigente sin crear una selección persistente.');
  const selected=await request(baseUrl,'/api/work-lots',{token,method:'POST',body:{action:'select',username:'patinador1',model:'CHR',lotId:'chr-lot-1'}});
  assert.equal(selected.status,200,JSON.stringify(selected.data));
  assert.equal(selected.data.lot.id,'chr-lot-1');
@@ -75,6 +76,10 @@ test('recuerda el lote seleccionado por patinador y modelo después de iniciar s
  const otherModel=await request(baseUrl,'/api/work-lots?model=CR4%20125&username=patinador1',{token:secondLogin.data.token});
  assert.equal(otherModel.status,200,JSON.stringify(otherModel.data));
  assert.equal(otherModel.data.lot.id,'cr4-lot-2','la selección de CHR no debe contaminar la selección de otro modelo');
+ const selectionsAfterGet=fs.existsSync(path.join(dataDir,'work-lot-selections.json'))?JSON.parse(fs.readFileSync(path.join(dataDir,'work-lot-selections.json'),'utf8')):{};
+ assert.equal(selectionsAfterGet['patinador1|CR4 125'],undefined,'consultar otro modelo no debe persistir una selección implícita.');
+ const openedCR4=await request(baseUrl,'/api/work-lots',{token:secondLogin.data.token,method:'POST',body:{action:'open',username:'patinador1',model:'CR4 125'}});
+ assert.equal(openedCR4.status,200,JSON.stringify(openedCR4.data));assert.equal(openedCR4.data.lot.id,'cr4-lot-2','la apertura explícita conserva el lote vigente del modelo.');
  const loginOther=await request(baseUrl,'/api/login',{method:'POST',body:{username:'patinador2',password:'Patinador456'}});
  assert.equal(loginOther.status,200);
  const otherSkater=await request(baseUrl,'/api/work-lots?model=CHR&username=patinador2',{token:loginOther.data.token});
