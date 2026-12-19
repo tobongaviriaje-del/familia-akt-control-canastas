@@ -226,6 +226,16 @@ test('protege credenciales, cambios administrativos y cierre de jornada', async 
   const afterRejectedDeletion = await request(baseUrl, '/api/state', { token: adminToken });
   assert.equal(afterRejectedDeletion.data.tasks[0].id, 'T-1', 'la referencia histórica debe permanecer guardada');
   assert.equal(afterRejectedDeletion.data.tasks[0].entregado, 3, 'la eliminación rechazada no debe alterar el saldo guardado');
+  const rejectedUnjustifiedCorrection = await request(baseUrl, '/api/state', {
+    token: adminToken, method: 'PUT',
+    body: { ...afterRejectedDeletion.data, tasks: [{ ...afterRejectedDeletion.data.tasks[0], entregado: 2, estado: 'Parcial', correcciones: [{ unidades: 1, entregadoAntes: 3, entregadoDespues: 2, motivo: '', usuario: 'intruso' }] }] }
+  });
+  assert.equal(rejectedUnjustifiedCorrection.status, 400, 'Admin no debe guardar correcciones sin motivo y atribución válida');
+  const rejectedUnconfirmedBasketCount = await request(baseUrl, '/api/state', {
+    token: adminToken, method: 'PUT',
+    body: { ...afterRejectedDeletion.data, tasks: [{ ...afterRejectedDeletion.data.tasks[0], canastasEntregadas: 1, confirmacionesCanastas: [{ soloConteo: true, cantidad: 1, unidades: 0, usuario: 'intruso' }] }] }
+  });
+  assert.equal(rejectedUnconfirmedBasketCount.status, 400, 'Admin no debe guardar conteos manuales de canastas sin confirmación atribuida');
   const persisted = JSON.parse(fs.readFileSync(path.join(dataDir, 'state.json'), 'utf8'));
   assert.equal(persisted.users.admin.pass, 'AdminTest123', 'la clave Admin omitida debe conservarse');
   assert.equal(persisted.users.supervisor.pass, 'SupervisorTest123', 'la clave Supervisor omitida debe conservarse');
