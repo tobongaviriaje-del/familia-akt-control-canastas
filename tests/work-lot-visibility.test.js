@@ -202,3 +202,36 @@ test('Coordinación conserva referencias y Supervisor recibe resumen al cruzar m
  assert.equal(fs.readFileSync(path.join(dataDir,'work-lots.json'),'utf8'),beforeLots,'La consulta no debe reescribir ni borrar lotes.');
  assert.equal(fs.readFileSync(path.join(dataDir,'work-lot-selections.json'),'utf8'),beforeSelections,'La consulta no debe modificar selecciones.');
 });
+
+test('GET autenticados no recrean state.json si el archivo persistente desaparece',async t=>{
+ const temp=fs.mkdtempSync(path.join(os.tmpdir(),'akt-readonly-get-snapshot-'));
+ const dataDir=path.join(temp,'data');fs.mkdirSync(dataDir,{recursive:true});fs.mkdirSync(path.join(temp,'public'));
+ fs.copyFileSync(path.join(repoRoot,'server.js'),path.join(temp,'server.js'));
+ fs.copyFileSync(path.join(repoRoot,'public/icon.svg'),path.join(temp,'public/icon.svg'));
+ const stateFile=path.join(dataDir,'state.json');
+ fs.writeFileSync(stateFile,JSON.stringify({users:{
+  admin:{pass:'AdminTest123',role:'Admin',name:'Administrador'},
+  patinador1:{pass:'Patinador123',role:'Patinador',name:'Patinador Uno',puestos:['PRE 1']}
+ },tasks:[]}));
+ fs.writeFileSync(path.join(dataDir,'work-lots.json'),'[]');
+ fs.writeFileSync(path.join(dataDir,'work-lot-selections.json'),'{}');
+ const port=await freePort(),baseUrl='http://127.0.0.1:'+port;
+ const child=spawn(process.execPath,['server.js'],{cwd:temp,env:{...process.env,PORT:String(port)},stdio:'ignore'});
+ t.after(async()=>{child.kill('SIGTERM');await new Promise(resolve=>{if(child.exitCode!==null)return resolve();child.once('exit',resolve);setTimeout(resolve,1500).unref();});fs.rmSync(temp,{recursive:true,force:true});});
+ await waitForHealth(baseUrl,child);
+ const admin=await request(baseUrl,'/api/login',{method:'POST',body:{username:'admin',password:'AdminTest123'}});
+ const skater=await request(baseUrl,'/api/login',{method:'POST',body:{username:'patinador1',password:'Patinador123'}});
+ assert.equal(admin.status,200,JSON.stringify(admin.data));assert.equal(skater.status,200,JSON.stringify(skater.data));
+ fs.unlinkSync(stateFile);
+ const reads=[
+  ['/api/work-lots/overview?model=CHR',admin.data.token],
+  ['/api/admin/work-lots/progress',admin.data.token],
+  ['/api/admin/reference-photos/diagnostic',admin.data.token],
+  ['/api/work-lots?model=CHR&username=patinador1',skater.data.token]
+ ];
+ for(const [route,token] of reads){
+  const result=await request(baseUrl,route,{token});
+  assert.notEqual(result.status,200,route+' no debe responder con un estado recreado.');
+  assert.equal(fs.existsSync(stateFile),false,route+' no debe crear un state.json nuevo al fallar la lectura.');
+ }
+});
