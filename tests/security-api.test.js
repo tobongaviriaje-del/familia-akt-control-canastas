@@ -39,7 +39,10 @@ async function request(baseUrl, route, { token, method = 'GET', body } = {}) {
     headers,
     body: body === undefined ? undefined : JSON.stringify(body)
   });
-  const text = await response.text();
+  const bytes = Buffer.from(await response.arrayBuffer());
+  const text = response.headers.get('content-type') === 'application/gzip'
+    ? require('node:zlib').gunzipSync(bytes).toString('utf8')
+    : bytes.toString('utf8');
   let data;
   try { data = JSON.parse(text); } catch { data = text; }
   return { status: response.status, data, headers: Object.fromEntries(response.headers.entries()) };
