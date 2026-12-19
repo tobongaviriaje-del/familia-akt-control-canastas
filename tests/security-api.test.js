@@ -206,10 +206,18 @@ test('protege credenciales, cambios administrativos y cierre de jornada', async 
         supervisor: { role: 'Supervisor', name: 'Supervisor actualizado' },
         patinador: { role: 'Patinador', name: 'Patinador actualizado', puestos: ['PRE 1'] }
       },
-      tasks: [{ id: 'T-1', cantidad: 10, entregado: 3, estado: 'Parcial', puesto: 'PRE 1' }]
+      tasks: [{ id: 'T-1', cantidad: 10, entregado: 3, estado: 'Parcial', puesto: 'PRE 1', entregas: [{ patinador: 'Admin de prueba', cantidad: 1, fechaHora: '18/12/2026 10:00' }], entrega: { patinador: 'Admin de prueba', cantidad: 1, fechaHora: '18/12/2026 10:00' }, canastasEntregadas: 0, confirmacionesCanastas: [], correcciones: [] }]
     }
   });
   assert.equal(adminWrite.status, 200);
+  const overDeliveryMovement = { patinador: 'Admin de prueba', cantidad: 8, fechaHora: '18/12/2026 10:01' };
+  const rejectedOverDelivery = await request(baseUrl, '/api/state', {
+    token: adminToken, method: 'PUT',
+    body: { ...adminWrite.data, tasks: [{ ...adminWrite.data.tasks[0], entregado: 11, estado: 'Entregada', entregas: [...adminWrite.data.tasks[0].entregas, overDeliveryMovement], entrega: overDeliveryMovement }] }
+  });
+  assert.equal(rejectedOverDelivery.status, 400, 'Admin no debe poder registrar una entrega superior al objetivo');
+  const afterRejectedOverDelivery = await request(baseUrl, '/api/state', { token: adminToken });
+  assert.equal(afterRejectedOverDelivery.data.tasks[0].entregado, 3, 'el intento de sobreentrega no debe modificar el saldo guardado');
   const persisted = JSON.parse(fs.readFileSync(path.join(dataDir, 'state.json'), 'utf8'));
   assert.equal(persisted.users.admin.pass, 'AdminTest123', 'la clave Admin omitida debe conservarse');
   assert.equal(persisted.users.supervisor.pass, 'SupervisorTest123', 'la clave Supervisor omitida debe conservarse');
