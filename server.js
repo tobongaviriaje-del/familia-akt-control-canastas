@@ -122,7 +122,7 @@ function writeState(s){
  }catch(e){throw new Error('No se pudo preservar el registro de cuentas antes de guardar el estado.');}
  const tmp=STATE_FILE+'.tmp';fs.writeFileSync(tmp,JSON.stringify(s,null,2));fs.renameSync(tmp,STATE_FILE);
 }
-function archiveTasks(tasks,meta={}){fs.mkdirSync(HISTORY_DIR,{recursive:true});const stamp=new Date().toISOString().replace(/[:.]/g,'-');const file=path.join(HISTORY_DIR,'jornada-'+stamp+'.json');fs.writeFileSync(file,JSON.stringify({app:'Familia AKT Control de Canastas',fechaCierre:new Date().toISOString(),meta,tasks},null,2));return {file:path.basename(file),count:tasks.length};}
+function archiveTasks(tasks,meta={}){fs.mkdirSync(HISTORY_DIR,{recursive:true});const fechaCierre=new Date().toISOString(),stamp=fechaCierre.replace(/[:.]/g,'-'),archiveId=require('crypto').randomUUID(),name='jornada-'+stamp+'-'+archiveId+'.json',file=path.join(HISTORY_DIR,name),payload={app:'Familia AKT Control de Canastas',archiveId,fechaCierre,meta,tasks};const fd=fs.openSync(file,'wx');try{fs.writeFileSync(fd,JSON.stringify(payload,null,2));fs.fsyncSync(fd);}catch(e){try{fs.closeSync(fd);}catch{}try{fs.unlinkSync(file);}catch{}throw e;}fs.closeSync(fd);return {file:name,archiveId,count:tasks.length};}
 const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml; charset=utf-8','.png':'image/png','.jpg':'image/jpeg'};
 
 function readZipEntries(buffer){
