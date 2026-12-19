@@ -108,6 +108,29 @@ test('protege credenciales, cambios administrativos y cierre de jornada', async 
   assert.equal(sharedSave.status, 200, 'el Patinador compartido debe poder guardar una entrega asignada');
   assert.equal(sharedSave.data.tasks[0].entregado, 3);
 
+  const exportWithoutSession = await request(baseUrl, '/api/admin/data-export');
+  assert.equal(exportWithoutSession.status, 401, 'la exportación debe exigir sesión');
+  const exportSupervisor = await request(baseUrl, '/api/admin/data-export', { token: supervisorToken });
+  assert.equal(exportSupervisor.status, 403, 'Supervisor no puede descargar la copia integral');
+  fs.writeFileSync(path.join(dataDir, 'work-lots.json'), JSON.stringify([{ id: 'LOT-1', model: 'NKD', number: 711, tasks: [{ id: 'WL-1', entregado: 4 }] }]));
+  fs.writeFileSync(path.join(dataDir, 'work-lot-selections.json'), JSON.stringify({ 'patinador|NKD': { lotId: 'LOT-1' } }));
+  fs.mkdirSync(path.join(dataDir, 'history'));
+  fs.writeFileSync(path.join(dataDir, 'history', 'jornada-prueba.json'), JSON.stringify({ tasks: [{ id: 'OLD-1', entregado: 8 }] }));
+
+  const stateBeforeExport = fs.readFileSync(path.join(dataDir, 'state.json'), 'utf8');
+  const exportAdmin = await request(baseUrl, '/api/admin/data-export', { token: adminToken });
+  assert.equal(exportAdmin.status, 200, 'Admin puede descargar la copia de auditoría');
+  assert.equal(exportAdmin.data.format, 'familia-akt-audit-export-v1');
+  assert.equal(exportAdmin.data.readOnly, true);
+  assert.equal(exportAdmin.data.data.workLots[0].id, 'LOT-1');
+  assert.equal(exportAdmin.data.data.workLotSelections['patinador|NKD'].lotId, 'LOT-1');
+  assert.equal(exportAdmin.data.data.history[0].data.tasks[0].id, 'OLD-1');
+  const exportedJson = JSON.stringify(exportAdmin.data);
+  for (const secret of ['AdminTest123', 'SupervisorTest123', 'PatinadorTest123', 'DiaTest123', 'NocheTest123']) assert.equal(exportedJson.includes(secret), false, 'la exportación no debe contener credenciales');
+  assert.equal(Object.prototype.hasOwnProperty.call(exportAdmin.data.data, 'sessions'), false, 'la exportación no debe incluir datos de sesiones');
+  assert.equal(exportAdmin.data.excluded.includes('sessions.json'), true, 'el manifiesto debe declarar la exclusión de sesiones');
+  assert.equal(fs.readFileSync(path.join(dataDir, 'state.json'), 'utf8'), stateBeforeExport, 'la exportación no debe modificar state.json');
+
   const publicState = await request(baseUrl, '/api/state');
   assert.equal(publicState.status, 401, 'el estado global no debe exponerse sin una sesión autenticada');
   assert.equal(publicState.data.ok, false);
