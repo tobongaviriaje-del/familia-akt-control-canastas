@@ -127,7 +127,8 @@ test('protege credenciales, cambios administrativos y cierre de jornada', async 
   assert.equal(exportAdmin.data.data.history[0].data.tasks[0].id, 'OLD-1');
   const exportedJson = JSON.stringify(exportAdmin.data);
   for (const secret of ['AdminTest123', 'SupervisorTest123', 'PatinadorTest123', 'DiaTest123', 'NocheTest123']) assert.equal(exportedJson.includes(secret), false, 'la exportación no debe contener credenciales');
-  assert.equal(exportedJson.includes('sessions.json'), false, 'la exportación no debe incluir sesiones');
+  assert.equal(Object.prototype.hasOwnProperty.call(exportAdmin.data.data, 'sessions'), false, 'la exportación no debe incluir datos de sesiones');
+  assert.equal(exportAdmin.data.excluded.includes('sessions.json'), true, 'el manifiesto debe declarar la exclusión de sesiones');
   assert.equal(fs.readFileSync(path.join(dataDir, 'state.json'), 'utf8'), stateBeforeExport, 'la exportación no debe modificar state.json');
 
   const publicState = await request(baseUrl, '/api/state');
