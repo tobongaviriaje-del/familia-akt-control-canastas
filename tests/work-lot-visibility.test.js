@@ -97,8 +97,10 @@ test('leer el estado no elimina cuentas ni modifica roles',async t=>{
  await waitForHealth(baseUrl,child);
  const login=await request(baseUrl,'/api/login',{method:'POST',body:{username:'fredy',password:'FredyTest123'}});
  assert.equal(login.status,200,JSON.stringify(login.data));
- assert.equal(login.data.user.role,'Admin','la lectura no debe cambiar automáticamente el rol de una cuenta');
- assert.equal(fs.readFileSync(path.join(dataDir,'state.json'),'utf8'),before,'iniciar sesión no debe borrar usuarios ni reescribir el estado');
+ assert.equal(login.data.user.role,'Supervisor','la política de acceso se aplica en memoria sin modificar el archivo persistente');
+ const retiredLogin=await request(baseUrl,'/api/login',{method:'POST',body:{username:'juanesteban',password:'RetiredTest123'}});
+ assert.equal(retiredLogin.status,401,'una cuenta retirada no debe recuperar acceso');
+ assert.equal(fs.readFileSync(path.join(dataDir,'state.json'),'utf8'),before,'iniciar sesión no debe borrar cuentas ni persistir cambios de rol');
 });
 
 
