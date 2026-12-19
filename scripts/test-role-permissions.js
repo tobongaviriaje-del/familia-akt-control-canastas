@@ -39,7 +39,7 @@ function fixture() {
     supervisor: { pass: 'Super-test-2026!', role: 'Supervisor', name: 'Supervisión' },
     ana: { pass: 'Ana-test-2026!', role: 'Patinador', name: 'Ana', puestos: ['PRE 1'], areas: ['PRE'] },
     fredy: { pass: 'Fredy-test-2026!', role: 'Admin', name: 'Fredy' },
-    juanesteban: { pass: 'Juan-test-2026!', role: 'Patinador', name: 'Juan Esteban' },
+    juanesteban: { pass: 'Juan-test-2026!', role: 'Supervisor', name: 'Juan Esteban' },
     mesanin: { pass: 'Mesanin-test-2026!', role: 'Supervisor', name: 'Mesanin' },
   };
   fs.writeFileSync(path.join(tempDir, 'state.json'), JSON.stringify({
