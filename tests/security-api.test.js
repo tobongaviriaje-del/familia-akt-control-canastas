@@ -95,7 +95,7 @@ test('protege credenciales, cambios administrativos y cierre de jornada', async 
   assert.equal(sharedLot.status, 200, 'el token compartido debe abrir el lote del perfil seleccionado');
   assert.equal(sharedLot.data.tasks.length, 1);
   const previousTask = sharedLot.data.tasks[0];
-  const movement = { cantidad: 1, canastasFisicas: 0 };
+  const movement = { cantidad: 1, canastasFisicas: 0, patinador: 'Patinador de prueba' };
   const sharedSave = await request(baseUrl, '/api/work-lots', {
     token: sharedToken,
     method: 'PUT',
