@@ -17,6 +17,7 @@ assert.match(uiSource, /cc-coordinator-view #historialTareasPanel/);
 assert.match(uiSource, /cc-coordinator-view #resetDemoBtn/);
 assert.match(uiSource, /cc-coordinator-view #freeDeliveryPanel/);
 assert.match(uiSource, /cc-coordinator-view #createDistributionPanel/);
+assert.match(uiSource, /function cambiarOrdenLotesSupervisor\(\)/, 'Supervisor debe tener control de orden ascendente/descendente');
 assert.match(uiSource, /function crearTarea\(\)\{if\(!current\|\|current\.role!=='Admin'\)/, 'La creación de tareas debe estar bloqueada en la interfaz para perfiles no Admin');
 assert.match(uiSource, /if\(!current\|\|current\.role!=='Admin'\)\{if\(msg\)/, 'La entrega sin estándar debe estar bloqueada en la interfaz para perfiles no Admin');
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'akt-role-tests-'));
@@ -37,6 +38,9 @@ function fixture() {
     coord: { pass: 'Coord-test-2026!', role: 'Coordinador', name: 'Coordinación' },
     supervisor: { pass: 'Super-test-2026!', role: 'Supervisor', name: 'Supervisión' },
     ana: { pass: 'Ana-test-2026!', role: 'Patinador', name: 'Ana', puestos: ['PRE 1'], areas: ['PRE'] },
+    fredy: { pass: 'Fredy-test-2026!', role: 'Admin', name: 'Fredy' },
+    juanesteban: { pass: 'Juan-test-2026!', role: 'Supervisor', name: 'Juan Esteban' },
+    mesanin: { pass: 'Mesanin-test-2026!', role: 'Supervisor', name: 'Mesanin' },
   };
   fs.writeFileSync(path.join(tempDir, 'state.json'), JSON.stringify({
     users, tasks: [task], lpnCatalog: ['TEST'], freeDeliveries: [],
@@ -159,7 +163,13 @@ async function main() {
   const unauthenticated = await request(base, '/api/state');
   assert.equal(unauthenticated.status, 401, 'GET /api/state debe exigir sesión');
 
+  const originalStateAfterFixture = fs.readFileSync(path.join(tempDir, 'state.json'), 'utf8');
   const admin = await login(base, 'admin', 'Admin-test-2026!');
+  assert.equal(fs.readFileSync(path.join(tempDir, 'state.json'), 'utf8'), originalStateAfterFixture,
+    'Leer el estado durante el login no debe borrar usuarios ni cambiar roles automáticamente.');
+  const unchangedUsers = JSON.parse(originalStateAfterFixture).users;
+  assert.equal(unchangedUsers.fredy.role, 'Admin', 'Una lectura no debe cambiar el rol de Fredy.');
+  assert.ok(unchangedUsers.juanesteban && unchangedUsers.mesanin, 'Una lectura no debe eliminar cuentas antiguas.');
   const coordinator = await login(base, 'coord', 'Coord-test-2026!');
   const supervisor = await login(base, 'supervisor', 'Super-test-2026!');
   const skater = await login(base, 'ana', 'Ana-test-2026!');
@@ -305,6 +315,8 @@ async function main() {
   const multiSupervisor = await request(base, '/api/admin/work-lots/progress', { token: supervisor });
   assert.equal(multiSupervisor.status, 200);
   assert.equal(multiSupervisor.data.lots.length, 2, 'Supervisor debe ver ambos lotes activos, incluido CHR');
+  assert.deepEqual(multiSupervisor.data.lots.map(lot => lot.model), ['NKD', 'CHR'],
+    'Supervisor debe recibir los lotes ordenados por porcentaje ascendente.');
   const nkdSummary = multiSupervisor.data.lots.find(lot => lot.model === 'NKD');
   const chrSummary = multiSupervisor.data.lots.find(lot => lot.model === 'CHR');
   assert.ok(nkdSummary && chrSummary, 'Deben aparecer NKD y CHR');
