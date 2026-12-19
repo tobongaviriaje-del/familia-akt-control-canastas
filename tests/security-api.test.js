@@ -218,6 +218,14 @@ test('protege credenciales, cambios administrativos y cierre de jornada', async 
   assert.equal(rejectedOverDelivery.status, 400, 'Admin no debe poder registrar una entrega superior al objetivo');
   const afterRejectedOverDelivery = await request(baseUrl, '/api/state', { token: adminToken });
   assert.equal(afterRejectedOverDelivery.data.tasks[0].entregado, 3, 'el intento de sobreentrega no debe modificar el saldo guardado');
+  const rejectedHistoricalDeletion = await request(baseUrl, '/api/state', {
+    token: adminToken, method: 'PUT',
+    body: { ...afterRejectedOverDelivery.data, tasks: [] }
+  });
+  assert.equal(rejectedHistoricalDeletion.status, 400, 'Admin no debe poder eliminar una referencia que conserva producción histórica');
+  const afterRejectedDeletion = await request(baseUrl, '/api/state', { token: adminToken });
+  assert.equal(afterRejectedDeletion.data.tasks[0].id, 'T-1', 'la referencia histórica debe permanecer guardada');
+  assert.equal(afterRejectedDeletion.data.tasks[0].entregado, 3, 'la eliminación rechazada no debe alterar el saldo guardado');
   const persisted = JSON.parse(fs.readFileSync(path.join(dataDir, 'state.json'), 'utf8'));
   assert.equal(persisted.users.admin.pass, 'AdminTest123', 'la clave Admin omitida debe conservarse');
   assert.equal(persisted.users.supervisor.pass, 'SupervisorTest123', 'la clave Supervisor omitida debe conservarse');
