@@ -1261,6 +1261,52 @@ if(p==='/api/assistant/production-summary'&&req.method==='GET'){
  }catch(e){console.error('Error consultando resumen para AKT INTELIGENTE:',e);return sendJson(res,503,{ok:false,error:'No se pudieron consultar los indicadores de producción. No se modificó ningún dato.'});}
 }
 
+
+if(p==='/api/admin/data-export'&&req.method==='GET'){
+ const token=String(req.headers.authorization||'').startsWith('Bearer ')?String(req.headers.authorization).slice(7):'',session=sessions.get(token);
+ if(!authorized(req)||!session)return sendJson(res,401,{ok:false,error:'Sesión vencida. Ingresa nuevamente.'});
+ let viewer;
+ try{const snapshot=readStateSnapshot();viewer=snapshot.users&&snapshot.users[session.username];}catch(e){return sendJson(res,503,{ok:false,error:'No se pudo validar el estado para la exportación.'});}
+ if(!viewer||viewer.role!=='Admin')return sendJson(res,403,{ok:false,error:'La exportación de auditoría está reservada al Administrador.'});
+ try{
+  const rawState=JSON.parse(fs.readFileSync(STATE_FILE,'utf8'));
+  const stripSecrets=value=>{
+   if(Array.isArray(value))return value.map(stripSecrets);
+   if(!value||typeof value!=='object')return value;
+   const out={};
+   for(const [key,item] of Object.entries(value)){
+    if(/(?:^pass(?:word|dia|noche)?$|token|secret|credential|api.?key|session)/i.test(key))continue;
+    out[key]=stripSecrets(item);
+   }
+   return out;
+  };
+  const state=stripSecrets(rawState),workLots=readWorkLots(),workLotSelections=stripSecrets(readWorkLotSelections()),history=[];
+  let totalBytes=Buffer.byteLength(JSON.stringify(state))+Buffer.byteLength(JSON.stringify(workLots))+Buffer.byteLength(JSON.stringify(workLotSelections));
+  if(totalBytes>40*1024*1024)throw new Error('Los datos principales superan el límite de exportación de 40 MB.');
+  if(fs.existsSync(HISTORY_DIR)){
+   const names=fs.readdirSync(HISTORY_DIR).filter(name=>name.toLowerCase().endsWith('.json')).sort();
+   if(names.length>500)throw new Error('El historial contiene más de 500 archivos; se requiere una exportación por partes.');
+   for(const name of names){
+    const full=path.join(HISTORY_DIR,name),stat=fs.lstatSync(full);
+    if(!stat.isFile())continue;
+    totalBytes+=stat.size;
+    if(totalBytes>40*1024*1024)throw new Error('La exportación supera el límite de 40 MB. No se generó una copia parcial.');
+    history.push({file:name,data:stripSecrets(JSON.parse(fs.readFileSync(full,'utf8')))});
+   }
+  }
+  const exportedAt=new Date().toISOString();
+  const payload={format:'familia-akt-audit-export-v1',exportedAt,readOnly:true,sourceFiles:['state.json','work-lots.json','work-lot-selections.json','history/*.json'],excluded:['sessions.json','credenciales y secretos','fotos de referencias'],data:{state,workLots,workLotSelections,history}};
+  const body=JSON.stringify(payload);
+  if(Buffer.byteLength(body)>45*1024*1024)throw new Error('El archivo final supera el límite seguro de 45 MB. No se generó una copia parcial.');
+  const filename='familia-akt-auditoria-'+exportedAt.slice(0,10)+'.json';
+  res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Content-Disposition':'attachment; filename="'+filename+'"','Content-Length':Buffer.byteLength(body),'Cache-Control':'no-store'});
+  return res.end(body);
+ }catch(e){
+  console.error('No se pudo preparar la exportación de auditoría:',e.message);
+  return sendJson(res,503,{ok:false,error:e.message||'No se pudo preparar la copia de auditoría. No se modificó ningún dato.'});
+ }
+}
+
 if(p==='/api/state'&&req.method==='GET'){
  const token=String(req.headers.authorization||'').startsWith('Bearer ')?String(req.headers.authorization).slice(7):'',session=sessions.get(token);
  if(!authorized(req)||!session)return sendJson(res,401,{ok:false,error:'Sesión vencida. Ingresa nuevamente.'});
